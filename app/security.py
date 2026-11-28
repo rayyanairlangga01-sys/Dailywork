@@ -27,3 +27,6 @@ def decode_session(token: str):
 def decode_token(token: str):
     session = decode_session(token)
     return session[0] if session else None
+
+def hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
