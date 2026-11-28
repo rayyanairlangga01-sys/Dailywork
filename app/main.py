@@ -38,7 +38,8 @@ async def security_and_limits(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
         expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
-        if origin.rstrip("/") != expected.rstrip("/"):
+        trusted = {item.strip().rstrip("/") for item in settings.trusted_origins.split(",") if item.strip()}
+        if origin.rstrip("/") not in trusted and origin.rstrip("/") != expected.rstrip("/"):
             return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
     limit = _RATE_LIMITS.get(path)
     if limit:
