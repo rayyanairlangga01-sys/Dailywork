@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import User, Task, Schedule, Note, StudyPlan
@@ -28,6 +28,32 @@ def users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
         {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "created_at": u.created_at.isoformat()}
         for u in db.query(User).order_by(User.created_at.desc()).limit(200)
     ]
+
+
+@router.get("/users/search")
+def search_users(
+    _: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+    q: str = Query(default="", max_length=255),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    query = db.query(User)
+    term = q.strip()
+    if term:
+        escaped = term.replace("%", r"\\%").replace("_", r"\\_")
+        query = query.filter(User.name.ilike(f"%{escaped}%") | User.email.ilike(f"%{escaped}%"))
+    total = query.count()
+    rows = query.order_by(User.created_at.desc(), User.id.desc()).offset(offset).limit(limit).all()
+    return {
+        "items": [
+            {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "created_at": u.created_at.isoformat()}
+            for u in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.get("/developer/diagnostics")
