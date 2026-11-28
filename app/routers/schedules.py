@@ -4,7 +4,8 @@ from app.db import get_db
 from app.models import Schedule, User
 from app.schemas import ScheduleIn
 from app.deps import current_user
-import csv, io\nfrom pydantic import ValidationError
+import csv, io
+from pydantic import ValidationError
 
 router = APIRouter(prefix="/api/schedules", tags=["schedules"])
 MAX_CSV_BYTES = 2 * 1024 * 1024
