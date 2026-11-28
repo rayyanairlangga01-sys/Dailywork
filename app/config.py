@@ -4,6 +4,7 @@ from pathlib import Path
 class Settings(BaseSettings):
     app_name: str = "Daily work"
     environment: str = "development"
+    timezone: str = "Asia/Jakarta"
     secret_key: str = "unsafe-dev-key-change-me"
     database_url: str = "sqlite:///./dailywork.db"
     admin_email: str = ""
