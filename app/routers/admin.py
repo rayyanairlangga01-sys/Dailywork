@@ -50,8 +50,8 @@ def search_users(
     query = db.query(User)
     term = q.strip()
     if term:
-        escaped = term.replace("%", r"\\%").replace("_", r"\\_")
-        query = query.filter(User.name.ilike(f"%{escaped}%") | User.email.ilike(f"%{escaped}%"))
+        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(User.name.ilike(f"%{escaped}%", escape="\\") | User.email.ilike(f"%{escaped}%", escape="\\"))
     total = query.count()
     rows = query.order_by(User.created_at.desc(), User.id.desc()).offset(offset).limit(limit).all()
     return {
@@ -138,19 +138,27 @@ def audit_log(
 
 @router.get("/system")
 def system_overview(_: User = Depends(admin_user), db: Session = Depends(get_db)):
-    from datetime import datetime
+    from datetime import datetime, timezone
+
     try:
         db.execute(text("SELECT 1"))
         database_status = "ok"
     except Exception:
         database_status = "unavailable"
-    return {
+
+    result = {
         "status": "operational" if database_status == "ok" else "degraded",
         "database": database_status,
         "database_engine": db.get_bind().dialect.name,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if database_status != "ok":
+        return result
+
+    result.update({
         "users_total": db.query(User).count(),
         "users_active": db.query(User).filter(User.is_active.is_(True)).count(),
         "users_suspended": db.query(User).filter(User.is_active.is_(False)).count(),
         "audit_events": db.query(AdminAuditLog).count(),
-        "checked_at": datetime.utcnow().isoformat() + "Z",
-    }
+    })
+    return result
