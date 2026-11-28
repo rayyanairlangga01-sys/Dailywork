@@ -59,3 +59,27 @@ def test_bootstrap_requires_configured_admin_email(db_session, monkeypatch):
     monkeypatch.setattr(settings, "admin_email", "")
     with pytest.raises(ValueError, match="Set ADMIN_EMAIL"):
         bootstrap_admin(db_session, "admin@example.test", "Cipungganteng", "long-password-123")
+
+
+
+def test_bootstrap_reactivates_suspended_configured_admin(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "admin_email", "admin@example.test")
+    user = User(
+        email="admin@example.test",
+        name="Suspended admin",
+        password_hash="placeholder",
+        is_admin=True,
+        is_active=False,
+        token_version=9,
+    )
+    db_session.add(user)
+    db_session.commit()
+
+    admin = bootstrap_admin(
+        db_session, "admin@example.test", "Cipungganteng", "replacement-password"
+    )
+
+    assert admin.is_admin is True
+    assert admin.is_active is True
+    assert admin.token_version == 10
+    assert verify_password("replacement-password", admin.password_hash)
