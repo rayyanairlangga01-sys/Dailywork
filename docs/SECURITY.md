@@ -18,7 +18,7 @@
 - Rate limiting is process-local; configure a shared Redis limiter if multi-worker or multi-instance.
 - CSRF protection is origin validation plus SameSite cookie, not a synchronizer-token design; perform a security review.
 - No email verification, password reset, or account deletion workflow yet.
-- Session revocation currently supports logout. Token versioning can be used for forced sign-out after credential changes.
+- Logout and password changes increment the per-user token version, revoking previously issued sessions.
 - Uploaded document extraction is not malware scanning and should not be used for sensitive documents in an untrusted environment.
 - Add privacy policy, retention policy, logging/monitoring, backup encryption, and restore testing.
 - Never expose a code runner; user-supplied code must be sandboxed with strict resource/network isolation if implemented.
