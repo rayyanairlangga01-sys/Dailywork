@@ -53,3 +53,62 @@ def test_admin_user_search_requires_admin():
     client = TestClient(app)
     response = client.get("/api/admin/users/search")
     assert response.status_code == 401
+
+
+def test_admin_can_promote_and_demote_user_and_revoke_sessions():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    target = User(name="Student", email="student@example.test", password_hash="hash", is_admin=False, token_version=2)
+    db.add_all([actor, target])
+    db.commit()
+
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    from app.config import settings
+    settings.admin_email = "admin@example.test"
+    settings.owner_email = ""
+    client = TestClient(app)
+    try:
+        promoted = client.patch(f"/api/admin/users/{target.id}/role", json={"is_admin": True})
+        assert promoted.status_code == 200
+        assert promoted.json()["changed"] is True
+        assert target.is_admin is True
+        assert target.token_version == 3
+
+        demoted = client.patch(f"/api/admin/users/{target.id}/role", json={"is_admin": False})
+        assert demoted.status_code == 200
+        assert target.is_admin is False
+        assert target.token_version == 4
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        engine.dispose()
+
+
+def test_admin_role_endpoint_blocks_self_and_configured_admin_demotion():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    other = User(name="Other admin", email="protected@example.test", password_hash="hash", is_admin=True)
+    db.add_all([actor, other])
+    db.commit()
+    from app.config import settings
+    settings.admin_email = "admin@example.test"
+    settings.owner_email = "protected@example.test"
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    client = TestClient(app)
+    try:
+        self_change = client.patch(f"/api/admin/users/{actor.id}/role", json={"is_admin": False})
+        assert self_change.status_code == 400
+        protected_change = client.patch(f"/api/admin/users/{other.id}/role", json={"is_admin": False})
+        assert protected_change.status_code == 403
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        engine.dispose()
