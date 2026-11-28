@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.env
+*.db
+*.sqlite
+*.sqlite3
+uploads
+data
+Dailywork_Project.zip
