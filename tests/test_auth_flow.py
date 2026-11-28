@@ -418,3 +418,45 @@ def test_study_plan_rejects_overlong_subject():
     })
     assert response.status_code == 422
 
+
+
+def test_registration_returns_conflict_when_email_is_claimed_during_commit(monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+    from app.db import SessionLocal, get_db
+    from app.models import User
+    from app.routers import auth as auth_router
+
+    email = f"registration-race-{uuid4().hex[:10]}@example.com"
+    db = SessionLocal()
+    original_commit = db.commit
+
+    def competing_registration():
+        # Simulate another request winning the unique-email insert after this
+        # request's preflight lookup but before its commit completes.
+        with SessionLocal() as competing_db:
+            competing_db.add(User(
+                name="First registrant",
+                email=email,
+                password_hash=auth_router.hash_password("password123"),
+            ))
+            competing_db.commit()
+        raise IntegrityError("INSERT users", {}, Exception("unique constraint"))
+
+    monkeypatch.setattr(db, "commit", competing_registration)
+
+    def override_db():
+        try:
+            yield db
+        finally:
+            pass
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        response = TestClient(app).post("/api/auth/register", json={
+            "name": "Second registrant", "email": email, "password": "password123"
+        })
+        assert response.status_code == 409
+        assert response.json()["detail"] == "Email already registered"
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        db.close()
