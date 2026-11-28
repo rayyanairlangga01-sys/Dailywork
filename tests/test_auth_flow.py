@@ -208,3 +208,33 @@ def test_registration_normalizes_email_and_prevents_case_variant_duplicate():
     login = client.post("/api/auth/login", json={"email": email.upper(), "password": "password123"})
     assert login.status_code == 200
     assert login.json()["user"]["email"] == email.lower()
+
+
+def test_api_origin_guard_and_security_headers():
+    from app.config import settings
+    original = settings.trusted_origins
+    try:
+        settings.trusted_origins = ""
+        blocked = client.post("/api/auth/logout", headers={"Origin": "https://attacker.example"})
+        assert blocked.status_code == 403
+        allowed = client.get("/health")
+        assert allowed.status_code == 200
+        assert allowed.headers.get("x-content-type-options") == "nosniff"
+        assert allowed.headers.get("x-frame-options") == "DENY"
+        assert allowed.headers.get("content-security-policy")
+    finally:
+        settings.trusted_origins = original
+
+
+def test_auth_rate_limit_returns_retry_after():
+    from app.main import _rate_hits
+    from time import monotonic
+    key = ("/api/auth/login", "testclient")
+    _rate_hits[key].clear()
+    for _ in range(10):
+        response = client.post("/api/auth/login", json={"email": "nope@example.com", "password": "invalid-password"})
+        assert response.status_code == 401
+    limited = client.post("/api/auth/login", json={"email": "nope@example.com", "password": "invalid-password"})
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) >= 1
+    _rate_hits[key].clear()
