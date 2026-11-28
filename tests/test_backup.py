@@ -1,7 +1,7 @@
 import sqlite3
 from pathlib import Path
 import pytest
-from scripts.backup_sqlite import create_backup, prune_backups, sqlite_path_from_url
+from scripts.backup_sqlite import create_backup, prune_backups, sqlite_path_from_url, verify_backup
 
 def test_backup_creates_verified_copy(tmp_path):
     source = tmp_path / "source.db"
@@ -49,3 +49,35 @@ def test_backup_checksum_matches_and_same_second_backups_do_not_overwrite(tmp_pa
     assert sidecar.read_text(encoding="utf-8") == f"{expected}  {backup_one.name}\n"
     with sqlite3.connect(backup_two) as conn:
         assert conn.execute("SELECT value FROM data").fetchone() == (42,)
+
+
+def test_backup_verification_checks_checksum_and_database(tmp_path):
+    source = tmp_path / "source.db"
+    with sqlite3.connect(source) as conn:
+        conn.execute("CREATE TABLE sample (value TEXT)")
+        conn.execute("INSERT INTO sample VALUES ('verified')")
+    backup = create_backup(source, tmp_path / "backups")
+    assert verify_backup(backup) is True
+
+    backup.write_bytes(backup.read_bytes() + b"tampered")
+    with pytest.raises(ValueError, match="SHA-256"):
+        verify_backup(backup)
+
+
+def test_backup_verification_rejects_missing_checksum(tmp_path):
+    backup = tmp_path / "backup.sqlite3"
+    with sqlite3.connect(backup) as conn:
+        conn.execute("CREATE TABLE sample (value INTEGER)")
+    with pytest.raises(FileNotFoundError, match="checksum"):
+        verify_backup(backup)
+
+
+def test_backup_verification_rejects_checksum_for_another_filename(tmp_path):
+    source = tmp_path / "source.db"
+    with sqlite3.connect(source) as conn:
+        conn.execute("CREATE TABLE sample (value INTEGER)")
+    backup = create_backup(source, tmp_path / "backups")
+    sidecar = backup.with_suffix(backup.suffix + ".sha256")
+    sidecar.write_text(sidecar.read_text(encoding="utf-8").replace(backup.name, "other.sqlite3"), encoding="utf-8")
+    with pytest.raises(ValueError, match="filename"):
+        verify_backup(backup)
