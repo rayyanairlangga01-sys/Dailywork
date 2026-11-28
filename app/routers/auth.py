@@ -148,9 +148,22 @@ def reset_password(payload: PasswordResetIn, db: Session = Depends(get_db)):
     user = db.get(User, record.user_id)
     if not user:
         raise HTTPException(400, "Reset link is invalid or expired")
+    # Consume this exact token atomically. A second request racing with this
+    # one must observe zero updated rows and cannot overwrite the new password.
+    claimed = db.query(PasswordResetToken).filter(
+        PasswordResetToken.id == record.id,
+        PasswordResetToken.used_at.is_(None),
+        PasswordResetToken.expires_at > now,
+    ).update({"used_at": now}, synchronize_session=False)
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(400, "Reset link is invalid or expired")
     user.password_hash = hash_password(payload.new_password)
     user.token_version += 1
-    db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).update({"used_at": now})
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({"used_at": now}, synchronize_session=False)
     db.commit()
     return {"ok": True, "message": "Password reset. Please sign in."}
 
