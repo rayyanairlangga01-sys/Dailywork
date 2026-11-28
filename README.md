@@ -47,7 +47,7 @@ cp .env.example .env
 docker compose up --build -d
 docker compose logs -f dailywork
 ```
-The compose file binds to localhost by default and stores persistent app data in a named volume. Put a TLS reverse proxy in front before exposing it publicly. Read [deployment](docs/DEPLOYMENT.md).
+The compose file binds to localhost by default and stores persistent app data in a named volume. Put a TLS reverse proxy in front before exposing it publicly. Read [deployment](docs/DEPLOYMENT.md), including the verified SQLite backup utility and restore drill.
 
 ## Tests
 ```bash
