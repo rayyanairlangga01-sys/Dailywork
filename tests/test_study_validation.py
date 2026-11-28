@@ -17,3 +17,11 @@ def test_study_plan_requires_subjects_and_minutes_in_range():
         StudyPlanIn(name="Plan", subjects=[" "])
     with pytest.raises(ValidationError):
         StudyPlanIn(name="Plan", subjects=["Math"], daily_minutes=5)
+
+from datetime import date, timedelta
+
+def test_study_plan_target_date_must_be_future_and_limited():
+    with pytest.raises(ValidationError):
+        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()-timedelta(days=1))
+    with pytest.raises(ValidationError):
+        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()+timedelta(days=181))
