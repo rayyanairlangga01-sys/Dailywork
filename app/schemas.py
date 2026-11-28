@@ -175,3 +175,7 @@ class PasswordResetRequestIn(BaseModel):
             raise ValueError("Enter a valid email address")
         return value
 
+
+class PasswordResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
