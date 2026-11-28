@@ -133,3 +133,23 @@ def audit_log(
     return {"items": [{"id": row.id, "actor_id": row.actor_user_id, "target_id": row.target_user_id,
                       "action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
                      for row in rows], "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/system")
+def system_overview(_: User = Depends(admin_user), db: Session = Depends(get_db)):
+    from datetime import datetime
+    try:
+        db.execute(__import__("sqlalchemy").text("SELECT 1"))
+        database_status = "ok"
+    except Exception:
+        database_status = "unavailable"
+    return {
+        "status": "operational" if database_status == "ok" else "degraded",
+        "database": database_status,
+        "database_engine": db.get_bind().dialect.name,
+        "users_total": db.query(User).count(),
+        "users_active": db.query(User).filter(User.is_active.is_(True)).count(),
+        "users_suspended": db.query(User).filter(User.is_active.is_(False)).count(),
+        "audit_events": db.query(AdminAuditLog).count(),
+        "checked_at": datetime.utcnow().isoformat() + "Z",
+    }
