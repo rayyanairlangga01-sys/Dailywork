@@ -66,3 +66,19 @@ def test_privacy_policy_is_publicly_accessible():
     assert response.status_code == 200
     assert "Kebijakan Privasi" in response.text
     assert "[ISI EMAIL KONTAK]" in response.text
+
+
+def test_service_worker_is_served_with_root_scope_permission():
+    response = client.get("/sw.js")
+    assert response.status_code == 200
+    assert response.headers["service-worker-allowed"] == "/"
+    assert "dailywork-shell-v2" in response.text
+
+
+def test_pwa_manifest_declares_root_scope():
+    import json
+    response = client.get("/static/manifest.json")
+    assert response.status_code == 200
+    manifest = response.json()
+    assert manifest["scope"] == "/"
+    assert manifest["start_url"] == "/"
