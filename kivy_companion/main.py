@@ -114,7 +114,7 @@ class Companion(App):
                 tasks = self.client.get_tasks()
                 Clock.schedule_once(lambda dt: self._refresh_done(tasks), 0)
             except Exception as exc:
-                Clock.schedule_once(lambda dt, message=str(exc): self._refresh_failed(message), 0
+                Clock.schedule_once(lambda dt, message=str(exc): self._refresh_failed(message), 0)
         Thread(target=work, daemon=True).start()
 
     def _refresh_done(self, tasks):
