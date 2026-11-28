@@ -85,7 +85,7 @@ def test_password_reset_request_and_token_are_single_use(monkeypatch):
     send_calls = []
     monkeypatch.setattr(settings, "smtp_host", "smtp.test")
     monkeypatch.setattr(settings, "smtp_from", "noreply@example.com")
-    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda to, token: (send_calls.append(token), sent.update({"to": to, "token": token}), True)[-1]
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda to, token: (send_calls.append(token), sent.update({"to": to, "token": token}), True)[-1])
     request = client.post("/api/auth/password/reset-request", json={"email": email})
     assert request.status_code == 200
     assert "If the account exists" in request.json()["message"]
