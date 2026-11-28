@@ -100,6 +100,10 @@ async def security_and_limits(request: Request, call_next):
 def home():
     return FileResponse(static / "index.html")
 
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return FileResponse(static / "sw.js", media_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
+
 @app.get("/privacy", include_in_schema=False)
 def privacy():
     return FileResponse(static / "privacy.html")
