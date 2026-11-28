@@ -31,7 +31,7 @@ def test_login_keeps_cookie_session_and_loads_profile_and_tasks():
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            requests_seen.append((self.command, self.path, body, self.headers.get("Cookie")))
+            requests_seen.append((self.command, self.path, body, self.headers.get("Cookie"), self.headers.get("Origin")))
             if self.path == "/api/auth/login":
                 self._send(200, {"user": {"id": 7}}, cookie=True)
             elif self.path == "/api/auth/logout":
@@ -40,7 +40,7 @@ def test_login_keeps_cookie_session_and_loads_profile_and_tasks():
                 self._send(404, {"detail": "not found"})
 
         def do_GET(self):
-            requests_seen.append((self.command, self.path, None, self.headers.get("Cookie")))
+            requests_seen.append((self.command, self.path, None, self.headers.get("Cookie"), self.headers.get("Origin")))
             if self.path == "/api/auth/me":
                 self._send(200, {"id": 7, "name": "Student"})
             elif self.path == "/api/tasks":
@@ -54,13 +54,13 @@ def test_login_keeps_cookie_session_and_loads_profile_and_tasks():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    client = DailyworkClient(f"http://127.0.0.1:{server.server_port}")
+    base_url = f"http://127.0.0.1:{server.server_port}"\n    client = DailyworkClient(base_url)
     try:
         profile, tasks = client.login("student@example.test", "secret")
         assert profile["name"] == "Student"
         assert tasks[0]["title"] == "Study"
         assert requests_seen[0][0:3] == ("POST", "/api/auth/login", {"email": "student@example.test", "password": "secret"})
-        assert requests_seen[1][3] == "dw_session=test-session"
+        assert requests_seen[0][4] == base_url\n        assert requests_seen[1][3] == "dw_session=test-session"
         assert requests_seen[2][3] == "dw_session=test-session"
         client.logout()
         assert requests_seen[3][3] == "dw_session=test-session"
