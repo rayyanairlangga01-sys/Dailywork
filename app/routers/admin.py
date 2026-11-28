@@ -11,6 +11,9 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 class RoleUpdate(BaseModel):
     is_admin: bool
 
+class AccountStatusUpdate(BaseModel):
+    is_active: bool
+
 
 @router.get("/stats")
 def stats(_: User = Depends(admin_user), db: Session = Depends(get_db)):
@@ -30,7 +33,7 @@ def stats(_: User = Depends(admin_user), db: Session = Depends(get_db)):
 @router.get("/users")
 def users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     return [
-        {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "created_at": u.created_at.isoformat()}
+        {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "active": u.is_active, "created_at": u.created_at.isoformat()}
         for u in db.query(User).order_by(User.created_at.desc()).limit(200)
     ]
 
@@ -89,3 +92,27 @@ def update_user_role(
     db.commit()
     db.refresh(target)
     return {"id": target.id, "is_admin": target.is_admin, "changed": True}
+
+
+@router.patch("/users/{user_id}/status")
+def update_user_status(
+    user_id: int,
+    payload: AccountStatusUpdate,
+    actor: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    if target.id == actor.id and not payload.is_active:
+        raise HTTPException(400, "You cannot suspend your own account")
+    protected_emails = {e.lower() for e in (settings.admin_email, settings.owner_email) if e}
+    if target.email.lower() in protected_emails and not payload.is_active:
+        raise HTTPException(403, "Configured administrator accounts cannot be suspended")
+    if target.is_active == payload.is_active:
+        return {"id": target.id, "is_active": target.is_active, "changed": False}
+    target.is_active = payload.is_active
+    target.token_version += 1
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "is_active": target.is_active, "changed": True}
