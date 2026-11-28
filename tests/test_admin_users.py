@@ -60,7 +60,7 @@ def test_admin_user_search_requires_admin():
     assert client.get("/api/admin/system").status_code == 401
 
 
-def test_admin_can_promote_and_demote_user_and_revoke_sessions():
+def test_admin_can_promote_and_demote_user_and_revoke_sessions(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
@@ -73,9 +73,8 @@ def test_admin_can_promote_and_demote_user_and_revoke_sessions():
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[admin_user] = lambda: actor
     from app.config import settings
-    old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
-    settings.admin_email = "admin@example.test"
-    settings.owner_email = ""
+    monkeypatch.setattr(settings, "admin_email", "admin@example.test")
+    monkeypatch.setattr(settings, "owner_email", "")
     client = TestClient(app)
     try:
         promoted = client.patch(f"/api/admin/users/{target.id}/role", json={"is_admin": True})
