@@ -8,7 +8,7 @@
 - Admin and owner diagnostics require server-side authorization.
 - Pydantic input validation for task, schedule, note, profile and study-plan fields.
 - File extensions allowlisted, document upload limited to 8 MB and extraction temporary files removed; CSV import limited to 2 MB / 500 rows and schema validated.
-- Login/register rate limits (per process), origin check for unsafe API requests, and security response headers.
+- Login/register rate limits (per process), same-origin/trusted-origin checks for unsafe API requests (production rejects missing Origin), and security response headers.
 - Production startup rejects the placeholder/short secret, insecure cookie configuration and missing admin email.
 - API docs disabled in production; health and DB readiness routes are separate.
 - Docker runs as a non-root user, excludes secrets and local data from build context, and uses a persistent data volume.
