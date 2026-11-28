@@ -43,6 +43,14 @@ Do not put a live database URL in git. Schema changes are versioned with Alembic
 ## Hosting platforms
 On a Docker-compatible host, use the Dockerfile and set the environment variables. If the platform manages HTTPS and routes to the container, set `SESSION_COOKIE_SECURE=true` and configure `TRUSTED_ORIGINS` with your exact HTTPS domain. Use a persistent disk for uploads/data or managed PostgreSQL. The app needs an outbound connection only for configured AI provider integrations.
 
+## PWA verification
+
+The service worker is exposed at `/sw.js` with root scope and caches only the application shell (HTML entry point and static assets). API responses are excluded from cache. Verify after deployment:
+1. Open the app over HTTPS and confirm the browser installs/updates the service worker.
+2. Reload once while online, then test offline navigation to the app shell.
+3. Confirm authenticated API data is not available offline and is never served from the service-worker cache.
+4. After a release, verify the new shell cache version is activated and the old cache is removed.
+
 ## Checks / health
 - `/health`: process liveness.
 - `/ready`: database readiness (returns 503 if DB cannot be reached).
