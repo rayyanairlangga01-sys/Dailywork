@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from app.db import get_db
 from app.models import User, PasswordResetToken, Task, Schedule, Note, StudyPlan
 from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn, PasswordResetRequestIn, PasswordResetIn, AccountDeleteIn
@@ -29,7 +30,15 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
         is_admin=False,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # The unique email constraint is the final guard when two registrations
+        # for the same normalized address race past the initial lookup.
+        db.rollback()
+        if db.query(User).filter_by(email=email).first():
+            raise HTTPException(409, "Email already registered")
+        raise
     db.refresh(user)
     return {"id": user.id, "name": user.name, "email": user.email}
 
