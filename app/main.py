@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from time import monotonic
 from collections import defaultdict, deque
-from app.db import Base, engine
+from app.db import engine
 from app.config import settings
 from app.routers import auth, tasks, schedules, assistant, documents, admin, study
 
@@ -19,7 +19,6 @@ def validate_production_settings():
         raise RuntimeError("Production requires ADMIN_EMAIL to be configured.")
 
 validate_production_settings()
-Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Daily work", version="1.1.0", description="Student productivity application",
                docs_url=None if settings.environment.lower() == "production" else "/docs",
                redoc_url=None if settings.environment.lower() == "production" else "/redoc")
