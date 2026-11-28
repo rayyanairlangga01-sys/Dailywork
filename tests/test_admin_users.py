@@ -108,8 +108,8 @@ def test_admin_role_endpoint_blocks_self_and_configured_admin_demotion():
     db.commit()
     from app.config import settings
     old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
-    settings.admin_email = "admin@example.test"
-    settings.owner_email = "protected@example.test"
+    settings.admin_email = " ADMIN@example.test "
+    settings.owner_email = "  PROTECTED@example.test  "
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[admin_user] = lambda: actor
     client = TestClient(app)
@@ -164,7 +164,7 @@ def test_admin_cannot_suspend_self_or_configured_admin():
     db.add_all([actor, protected]); db.commit()
     from app.config import settings
     old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
-    settings.admin_email, settings.owner_email = "admin@example.test", "owner@example.test"
+    settings.admin_email, settings.owner_email = " ADMIN@example.test ", " OWNER@example.test "
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[admin_user] = lambda: actor
     client = TestClient(app)
