@@ -124,10 +124,22 @@ def test_account_deletion_requires_password_and_removes_user_data():
 
 def test_admin_endpoints_require_admin_and_return_system_summary(monkeypatch):
     from app.config import settings
-    monkeypatch.setattr(settings, "admin_email", "root-test@example.com")
-    admin_register = client.post("/api/auth/register", json={"name": "Root Admin", "email": "root-test@example.com", "password": "admin-password123"})
+    from app.db import SessionLocal
+    from scripts.bootstrap_admin import bootstrap_admin
+
+    admin_email = f"root-{uuid4().hex[:10]}@example.com"
+    monkeypatch.setattr(settings, "admin_email", admin_email)
+    admin_password = "admin-password12345"
+    admin_register = client.post("/api/auth/register", json={"name": "Root Admin", "email": admin_email, "password": admin_password})
     assert admin_register.status_code == 200
-    admin_login = client.post("/api/auth/login", json={"email": "root-test@example.com", "password": "admin-password123"})
+    unprivileged_login = client.post("/api/auth/login", json={"email": admin_email, "password": admin_password})
+    assert unprivileged_login.status_code == 200
+    unprivileged_cookie = unprivileged_login.cookies.get("dw_session")
+    assert client.get("/api/admin/stats", cookies={"dw_session": unprivileged_cookie}).status_code == 403
+
+    with SessionLocal() as db:
+        bootstrap_admin(db, admin_email, "Root Admin", admin_password)
+    admin_login = client.post("/api/auth/login", json={"email": admin_email, "password": admin_password})
     assert admin_login.status_code == 200
     admin_cookie = admin_login.cookies.get("dw_session")
     assert client.get("/api/admin/stats", cookies={"dw_session": admin_cookie}).status_code == 200
@@ -135,7 +147,7 @@ def test_admin_endpoints_require_admin_and_return_system_summary(monkeypatch):
     assert {"users", "admins", "tasks", "completed_tasks", "pending_tasks", "schedules", "notes", "study_plans"} <= stats.keys()
     users = client.get("/api/admin/users", cookies={"dw_session": admin_cookie})
     assert users.status_code == 200
-    assert any(item["email"] == "root-test@example.com" and item["admin"] for item in users.json())
+    assert any(item["email"] == admin_email and item["admin"] for item in users.json())
 
     normal_email = f"nonadmin-{uuid4().hex[:10]}@example.com"
     assert client.post("/api/auth/register", json={"name": "Regular User", "email": normal_email, "password": "regular-password123"}).status_code == 200
