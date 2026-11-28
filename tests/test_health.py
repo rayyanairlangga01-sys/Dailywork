@@ -15,7 +15,7 @@ def test_security_headers_are_present():
     response = client.get("/health")
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
-    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert response.headers["referrer-policy"] == "no-referrer"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
 def test_api_rejects_cross_origin_mutations():
@@ -52,3 +52,10 @@ def test_production_mail_configuration_requires_secure_public_url(monkeypatch):
         validate_production_settings()
     monkeypatch.setattr(settings, "public_app_url", "https://example.com")
     validate_production_settings()
+
+
+def test_reset_token_page_disables_caching_and_referrers():
+    response = client.get("/?reset_token=example-secret-token")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
