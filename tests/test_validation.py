@@ -56,6 +56,22 @@ def test_schedule_course_is_trimmed():
     schedule = ScheduleIn(course="  Physics  ", weekday=1, start_time="09:00", end_time="10:00")
     assert schedule.course == "Physics"
 
-def test_drive_link_requires_hostname():
+@pytest.mark.parametrize("url", [
+    "https://",
+    "https://:443/path",
+    "https://example.com:invalid/path",
+    "https://example.com:70000/path",
+    "https://user:password@example.com/private",
+    "http://user@example.com/private",
+])
+def test_drive_link_rejects_malformed_hosts_ports_and_credentials(url):
     with pytest.raises(ValidationError):
-        TaskIn(title="Task", drive_url="https://")
+        TaskIn(title="Task", drive_url=url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://drive.google.com/file/d/example",
+    "http://example.com/resource",
+])
+def test_drive_link_accepts_http_and_https_urls(url):
+    assert TaskIn(title="Task", drive_url=url).drive_url == url
