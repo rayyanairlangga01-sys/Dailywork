@@ -43,6 +43,21 @@ Do not put a live database URL in git. Schema changes are versioned with Alembic
 ## Hosting platforms
 On a Docker-compatible host, use the Dockerfile and set the environment variables. If the platform manages HTTPS and routes to the container, set `SESSION_COOKIE_SECURE=true` and configure `TRUSTED_ORIGINS` with your exact HTTPS domain. Use a persistent disk for uploads/data or managed PostgreSQL. The app needs an outbound connection only for configured AI provider integrations.
 
+## Render Blueprint (Docker + PostgreSQL)
+
+The repository includes `render.yaml` as a starter Blueprint. It creates a Docker web service in Singapore, managed PostgreSQL, and a persistent disk for uploads/data. It is intentionally configured with `autoDeploy: false` so production releases are approved manually. The Blueprint uses paid plans; review the Render plan/pricing shown before approving resource creation. Do not create it without confirming costs.
+
+1. Ensure your GitHub repository is connected to Render. In Render Dashboard, choose **New > Blueprint**, select this repository and branch `main`, and review the proposed services/plans.
+2. When prompted, enter the real administrator email address for `ADMIN_EMAIL`. Never use a placeholder or commit passwords. Render generates `SECRET_KEY`.
+3. Approve the Blueprint to provision the web service, database, and persistent disk. This creates resources but does not deploy automatically on every commit.
+4. Open the web service, verify its environment values, then trigger the first manual deploy. Wait for `/ready` health check to pass and copy the assigned HTTPS URL.
+5. Set `PUBLIC_APP_URL` to the assigned URL if the self-reference did not resolve. `TRUSTED_ORIGINS` may remain empty for same-origin use; if set, use the exact HTTPS origin only (no path/trailing slash).
+6. Bootstrap the administrator securely. Render's Docker service shell can be used to run `python scripts/bootstrap_admin.py` after the first deploy; it prompts for a password without echo. If shell access is unavailable, use the existing registration flow for the configured admin email then run the bootstrap script.
+7. Test account registration/login, create and update a task, reload and confirm persistence, test uploads, logout, and confirm `/ready`. Configure SMTP and verify password-reset email separately before enabling it.
+8. Before launch, check the database backup strategy, download/restore a test backup, and add a custom domain only after DNS/HTTPS is verified.
+
+**Important:** Render managed Postgres and persistent disk have separate billing and backup policies. This starter Blueprint is not a completed production deployment; resource creation, secrets, email, domain, backup verification, and smoke tests remain operator tasks. Render's free database is not used here because free database instances expire.
+
 ## PWA verification
 
 The service worker is exposed at `/sw.js` with root scope and caches only the application shell (HTML entry point and static assets). API responses are excluded from cache. Verify after deployment:
