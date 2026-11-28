@@ -19,7 +19,6 @@ def test_study_plan_requires_subjects_and_minutes_in_range():
         StudyPlanIn(name="Plan", subjects=["Math"], daily_minutes=5)
 
 from datetime import date, timedelta
-from app.timeutils import local_today
 
 def test_study_plan_target_date_must_be_future_and_limited(monkeypatch):
     from app import timeutils
@@ -33,8 +32,8 @@ def test_study_plan_target_date_must_be_future_and_limited(monkeypatch):
 
 def test_study_plan_includes_target_date(monkeypatch):
     from app import timeutils
-    from app.routers.study import build_plan
-    monkeypatch.setattr(timeutils, "local_today", lambda: date(2026, 11, 28))
+    import app.routers.study as study_router
+    monkeypatch.setattr(study_router, "local_today", lambda: date(2026, 11, 28))
     target = date(2026, 11, 30)
     sessions = build_plan("Plan", target, ["Math"], 30, [])
     assert len(sessions) == 3
