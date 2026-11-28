@@ -12,6 +12,7 @@ class User(Base):
     student_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     program: Mapped[str | None] = mapped_column(String(120), nullable=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     tasks = relationship("Task", back_populates="user", cascade="all,delete-orphan")
