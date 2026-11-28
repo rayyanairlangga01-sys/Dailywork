@@ -10,6 +10,18 @@ MAX_DOCX_ENTRIES = 10_000
 MAX_EXTRACTED_CHARACTERS = 500_000
 
 
+def _join_limited(parts) -> str:
+    chunks = []
+    total = 0
+    for part in parts:
+        part = part or ""
+        total += len(part) + (1 if chunks else 0)
+        if total > MAX_EXTRACTED_CHARACTERS:
+            raise ValueError("Extracted document text exceeds the 500,000 character limit")
+        chunks.append(part)
+    return "\\n".join(chunks)
+
+
 def _limit_text(value: str) -> str:
     if len(value) > MAX_EXTRACTED_CHARACTERS:
         raise ValueError("Extracted document text exceeds the 500,000 character limit")
@@ -22,7 +34,7 @@ def extract_text(path: str) -> str:
         reader = PdfReader(path)
         if len(reader.pages) > MAX_DOCUMENT_PAGES:
             raise ValueError("PDF exceeds the 100 page limit")
-        return _limit_text("\\n".join(page.extract_text() or "" for page in reader.pages))
+        return _join_limited(page.extract_text() or "" for page in reader.pages)
     if ext == ".docx":
         try:
             with ZipFile(path) as archive:
@@ -34,7 +46,7 @@ def extract_text(path: str) -> str:
         except BadZipFile as exc:
             raise ValueError("Invalid DOCX archive") from exc
         doc = Document(path)
-        return _limit_text("\\n".join(p.text for p in doc.paragraphs))
+        return _join_limited(p.text for p in doc.paragraphs)
     if ext in (".txt", ".md"):
         return _limit_text(Path(path).read_text(errors="replace"))
     raise ValueError("Supported: PDF, DOCX, TXT, MD")
