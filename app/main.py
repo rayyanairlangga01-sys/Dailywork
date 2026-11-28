@@ -17,6 +17,12 @@ def validate_production_settings():
         raise RuntimeError("Production requires SESSION_COOKIE_SECURE=true.")
     if not settings.admin_email:
         raise RuntimeError("Production requires ADMIN_EMAIL to be configured.")
+    smtp_configured = any((settings.smtp_host, settings.smtp_username, settings.smtp_password, settings.smtp_from))
+    if smtp_configured:
+        if not settings.smtp_host or not settings.smtp_from:
+            raise RuntimeError("Password reset email requires SMTP_HOST and SMTP_FROM.")
+        if not settings.public_app_url.startswith("https://"):
+            raise RuntimeError("Production password reset links require HTTPS PUBLIC_APP_URL.")
 
 validate_production_settings()
 app = FastAPI(title="Daily work", version="1.1.0", description="Student productivity application",
