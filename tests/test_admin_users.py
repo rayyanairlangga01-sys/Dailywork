@@ -83,6 +83,10 @@ def test_admin_can_promote_and_demote_user_and_revoke_sessions():
         assert demoted.status_code == 200
         assert target.is_admin is False
         assert target.token_version == 4
+        audit = db.query(AdminAuditLog).order_by(AdminAuditLog.id).all()
+        assert len(audit) == 2
+        assert all(row.actor_user_id == actor.id and row.target_user_id == target.id for row in audit)
+        assert [row.action for row in audit] == ["role_changed", "role_changed"]
     finally:
         app.dependency_overrides.clear()
         db.close()
