@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Securely create or promote the configured Dailywork administrator.
+"""Securely create or restore the configured Dailywork administrator.
 
 Run after database migrations: python scripts/bootstrap_admin.py
 The password is prompted (not echoed) and is never stored in source or logs.
@@ -37,6 +37,7 @@ def bootstrap_admin(db: Session, email: str, name: str, password: str) -> User:
         user.name = name.strip() or "Cipungganteng"
         user.password_hash = hash_password(password)
         user.is_admin = True
+        user.is_active = True  # restore the configured admin if it was suspended
         user.token_version += 1  # revoke any existing sessions after credential reset
     db.commit()
     db.refresh(user)
