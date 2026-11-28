@@ -154,6 +154,6 @@ def test_suspended_account_cannot_login():
         target = db.query(User).filter_by(email=email).first()
         target.is_active = False
         db.commit()
-    response = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    response = client.post("/api/auth/login", json={"email": email.upper(), "password": "password123"})
     assert response.status_code == 403
     assert "dw_session" not in response.cookies
