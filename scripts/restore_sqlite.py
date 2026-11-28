@@ -7,6 +7,10 @@ import os
 import sqlite3
 import tempfile
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from scripts.backup_sqlite import create_backup, verify_backup
 
@@ -42,6 +46,10 @@ def restore_backup(backup: Path, target: Path, safety_backup_dir: Path | None = 
             if not integrity or integrity[0] != "ok":
                 raise RuntimeError(f"Restored database integrity check failed: {integrity}")
         os.chmod(temp_path, 0o600)
+        # A stopped SQLite service may leave WAL/SHM/journal sidecars. Remove
+        # these only after the restored temporary DB passed integrity checks.
+        for suffix in ("-wal", "-shm", "-journal"):
+            target.with_name(target.name + suffix).unlink(missing_ok=True)
         temp_path.replace(target)
     finally:
         temp_path.unlink(missing_ok=True)
