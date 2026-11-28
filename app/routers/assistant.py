@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from app.deps import current_user
 from app.models import User
 from app.services.assistant import ask_ai
@@ -9,6 +9,14 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 class Ask(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
+
+    @field_validator("prompt")
+    @classmethod
+    def clean_prompt(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Prompt cannot be blank")
+        return value
 
 @router.post("/ask")
 async def ask(payload: Ask, user: User = Depends(current_user)):
