@@ -1,0 +1,54 @@
+# Render Blueprint for production-like deployment. Review plan costs before approving.
+services:
+  - type: web
+    name: dailywork
+    runtime: docker
+    region: singapore
+    plan: starter
+    autoDeploy: false
+    healthCheckPath: /ready
+    disk:
+      name: dailywork-files
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_NAME
+        value: Daily work
+      - key: ENVIRONMENT
+        value: production
+      - key: TIMEZONE
+        value: Asia/Jakarta
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dailywork-db
+          property: connectionString
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        value: Cipungganteng
+      - key: OWNER_EMAIL
+        value: ""
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: TRUSTED_ORIGINS
+        value: ""
+      - key: PORT
+        value: "10000"
+      - key: UPLOAD_DIR
+        value: /app/data/uploads
+      - key: ENABLE_CODE_RUNNER
+        value: "false"
+      - key: PUBLIC_APP_URL
+        fromService:
+          name: dailywork
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+databases:
+  - name: dailywork-db
+    region: singapore
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    diskSizeGB: 1
