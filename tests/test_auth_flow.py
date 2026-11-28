@@ -73,3 +73,29 @@ def test_password_change_invalidates_old_session_and_allows_new_login():
     fresh = client.post("/api/auth/login", json={"email": email, "password": "newpassword456"})
     assert fresh.status_code == 200
     assert client.get("/api/auth/me", cookies=fresh.cookies).status_code == 200
+
+def test_password_reset_request_and_token_are_single_use(monkeypatch):
+    from app.config import settings
+    from app.routers import auth as auth_router
+    email = f"reset-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Reset Tester", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    old_token = login.cookies.get("dw_session")
+    sent = {}
+    monkeypatch.setattr(settings, "smtp_host", "smtp.test")
+    monkeypatch.setattr(settings, "smtp_from", "noreply@example.com")
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda to, token: sent.update({"to": to, "token": token}) or True)
+    request = client.post("/api/auth/password/reset-request", json={"email": email})
+    assert request.status_code == 200
+    assert "If the account exists" in request.json()["message"]
+    assert sent["to"] == email
+    reset = client.post("/api/auth/password/reset", json={"token": sent["token"], "new_password": "newpassword789"})
+    assert reset.status_code == 200
+    assert client.get("/api/auth/me", cookies={"dw_session": old_token}).status_code == 401
+    assert client.post("/api/auth/password/reset", json={"token": sent["token"], "new_password": "anotherpassword"}).status_code == 400
+    assert client.post("/api/auth/login", json={"email": email, "password": "newpassword789"}).status_code == 200
+
+def test_password_reset_request_does_not_reveal_unknown_email():
+    response = client.post("/api/auth/password/reset-request", json={"email": "missing@example.com"})
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "message": "If the account exists, a reset link will be sent."}
