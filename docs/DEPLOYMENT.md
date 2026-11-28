@@ -31,8 +31,8 @@ The compose configuration binds to `127.0.0.1` by default and mounts the named v
 - `TRUSTED_ORIGINS`: allowed frontend origin(s) behind proxies.
 - `DATABASE_URL`: SQLite locally or PostgreSQL using `postgresql+psycopg://...`.
 - `UPLOAD_DIR`: persistent upload directory; temporary document extraction files are deleted after processing.
-- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: optional compatible AI endpoint. 
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: SMTP settings for account password recovery. 
+- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: optional compatible AI endpoint.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: SMTP settings for account password recovery.
 - `PUBLIC_APP_URL`: public base URL used to create password reset links; set it to the HTTPS site origin in production.
 
 ## PostgreSQL
@@ -82,10 +82,15 @@ Schedule the command daily using the host's scheduler (cron/systemd timer or the
 
 ### SQLite restore drill
 
-1. Stop the service: `docker compose stop dailywork`.
-2. Verify the backup checksum: `cd /app/data/backups && sha256sum -c dailywork-YYYYMMDDTHHMMSSZ.sqlite3.sha256`.
-3. Copy the chosen backup over the database file (confirm the exact path from `DATABASE_URL`; default is `/app/data/dailywork.db`): `cp /app/data/backups/dailywork-YYYYMMDDTHHMMSSZ.sqlite3 /app/data/dailywork.db`.
-4. Start: `docker compose up -d dailywork`; verify `/ready` and sign in. Keep the original database and backup until restore is confirmed.
+**Stop the application first. Never restore while the app is running or holding the SQLite database open.** The restore script verifies the backup checksum and database integrity, copies the restore into a temporary file, verifies it again, then atomically replaces the destination. If a destination database exists, it creates a verified safety backup before replacement.
+
+1. Stop: `docker compose stop dailywork`.
+2. Choose the exact backup file and verify it (replace the placeholder):
+   `docker compose run --rm dailywork python scripts/backup_sqlite.py --verify-backup /app/data/backups/DAILYWORK-BACKUP.sqlite3`.
+3. Restore interactively (it requires typing `RESTORE`):
+   `docker compose run --rm dailywork python scripts/restore_sqlite.py --backup /app/data/backups/DAILYWORK-BACKUP.sqlite3 --safety-backup-dir /app/data/pre-restore-backups`.
+   The default target is the configured SQLite database URL (`sqlite:///./data/dailywork.db` in Compose).
+4. Start: `docker compose up -d dailywork`; verify `/ready` and sign in. Keep the original and pre-restore safety backups until the restored app is confirmed.
 
 Backups contain personal student data. Store them on encrypted storage, restrict access, and preferably copy them to a separate provider/location. A backup on the same disk does not protect against disk failure.
 
