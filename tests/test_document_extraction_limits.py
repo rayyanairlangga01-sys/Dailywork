@@ -4,7 +4,21 @@ import pytest
 from docx import Document
 from pypdf import PdfWriter
 
-from app.services.documents import extract_text
+from app.services.documents import _join_limited, extract_text
+
+
+def test_join_limited_stops_consuming_parts_when_limit_is_exceeded():
+    consumed = []
+
+    def parts():
+        consumed.append("first")
+        yield "x" * 500_001
+        consumed.append("second")
+        yield "unreachable"
+
+    with pytest.raises(ValueError, match="500,000 character"):
+        _join_limited(parts())
+    assert consumed == ["first"]
 
 
 def test_text_extraction_respects_character_limit(tmp_path):
