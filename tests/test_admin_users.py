@@ -36,6 +36,9 @@ def test_admin_user_search_is_filtered_and_paginated():
         result = response.json()
         assert result["total"] == 1
         assert result["items"][0]["email"] == "cipung@example.test"
+        literal_wildcard = client.get("/api/admin/users/search?q=%25")
+        assert literal_wildcard.status_code == 200
+        assert literal_wildcard.json()["total"] == 0
 
         page = client.get("/api/admin/users/search?limit=1&offset=1")
         assert page.status_code == 200
@@ -141,6 +144,9 @@ def test_admin_can_suspend_and_reactivate_user_and_revoke_sessions():
         assert target.is_active is False and target.token_version == 2
         reactivated = client.patch(f"/api/admin/users/{target.id}/status", json={"is_active": True})
         assert reactivated.status_code == 200 and target.is_active is True and target.token_version == 3
+        status_audit = db.query(AdminAuditLog).filter(AdminAuditLog.action == "account_status").all()
+        assert len(status_audit) == 2
+        assert all(entry.actor_user_id == actor.id and entry.target_user_id == target.id for entry in status_audit)
     finally:
         app.dependency_overrides.clear()
         settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
@@ -202,3 +208,28 @@ def test_admin_system_monitor_and_audit_log_endpoints():
         app.dependency_overrides.clear()
         db.close()
         engine.dispose()
+
+
+def test_admin_system_monitor_reports_degraded_database():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    db.add(actor); db.commit()
+    original_execute = db.execute
+    def broken_execute(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+    db.execute = broken_execute
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    client = TestClient(app)
+    try:
+        response = client.get("/api/admin/system")
+        assert response.status_code == 200
+        assert response.json()["status"] == "degraded"
+        assert response.json()["database"] == "unavailable"
+        assert "users_total" not in response.json()
+    finally:
+        db.execute = original_execute
+        app.dependency_overrides.clear()
+        db.close(); engine.dispose()
