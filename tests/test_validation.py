@@ -45,3 +45,17 @@ def test_schedule_time_format_is_validated():
 
 def test_profile_name_is_trimmed():
     assert ProfileIn(name="  Student ").name == "Student"
+
+def test_schedule_rejects_nonpositive_time_range():
+    with pytest.raises(ValidationError):
+        ScheduleIn(course="Physics", weekday=1, start_time="10:00", end_time="10:00")
+    with pytest.raises(ValidationError):
+        ScheduleIn(course="Physics", weekday=1, start_time="11:00", end_time="10:00")
+
+def test_schedule_course_is_trimmed():
+    schedule = ScheduleIn(course="  Physics  ", weekday=1, start_time="09:00", end_time="10:00")
+    assert schedule.course == "Physics"
+
+def test_drive_link_requires_hostname():
+    with pytest.raises(ValidationError):
+        TaskIn(title="Task", drive_url="https://")
