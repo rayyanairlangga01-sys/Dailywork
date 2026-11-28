@@ -112,7 +112,7 @@ def update_user_status(
         raise HTTPException(404, "User not found")
     if target.id == actor.id and not payload.is_active:
         raise HTTPException(400, "You cannot suspend your own account")
-    protected_emails = {e.lower() for e in (settings.admin_email, settings.owner_email) if e}
+    protected_emails = _protected_admin_emails()
     if target.email.lower() in protected_emails and not payload.is_active:
         raise HTTPException(403, "Configured administrator accounts cannot be suspended")
     if target.is_active == payload.is_active:
