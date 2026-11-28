@@ -1,0 +1,17 @@
+{
+  "name": "Dailywork Student Workspace",
+  "short_name": "Dailywork",
+  "description": "Student productivity workspace",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111a31",
+  "theme_color": "#111a31",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
