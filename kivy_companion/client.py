@@ -39,6 +39,7 @@ class DailyworkClient:
                 method,
                 f"{self.server_url}/api/{path.lstrip('/')}",
                 json=payload,
+                headers={"Origin": self.server_url} if method.upper() not in {"GET", "HEAD"} else None,
                 timeout=15,
             )
         except requests.RequestException as exc:
