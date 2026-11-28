@@ -56,8 +56,8 @@ async def import_csv(file: UploadFile = File(...), user: User = Depends(current_
             validated.append(payload.model_dump())
     except HTTPException:
         raise
-    except (UnicodeDecodeError, csv.Error, ValueError, TypeError) as exc:
-        raise HTTPException(400, f"Invalid CSV data: {exc}")
+    except (UnicodeDecodeError, csv.Error, ValueError, TypeError, ValidationError):
+        raise HTTPException(400, "Invalid CSV row data. Check weekday (0-6) and 24-hour start/end times.")
     for payload in validated:
         db.add(Schedule(user_id=user.id, **payload))
     db.commit()
