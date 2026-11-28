@@ -82,13 +82,16 @@ def test_password_reset_request_and_token_are_single_use(monkeypatch):
     login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
     old_token = login.cookies.get("dw_session")
     sent = {}
+    send_calls = []
     monkeypatch.setattr(settings, "smtp_host", "smtp.test")
     monkeypatch.setattr(settings, "smtp_from", "noreply@example.com")
-    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda to, token: sent.update({"to": to, "token": token}) or True)
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda to, token: (send_calls.append(token), sent.update({"to": to, "token": token}), True)[-1]
     request = client.post("/api/auth/password/reset-request", json={"email": email})
     assert request.status_code == 200
     assert "If the account exists" in request.json()["message"]
     assert sent["to"] == email
+    client.post("/api/auth/password/reset-request", json={"email": email})
+    assert len(send_calls) == 1  # per-account cooldown suppresses email spam
     reset = client.post("/api/auth/password/reset", json={"token": sent["token"], "new_password": "newpassword789"})
     assert reset.status_code == 200
     assert client.get("/api/auth/me", cookies={"dw_session": old_token}).status_code == 401
