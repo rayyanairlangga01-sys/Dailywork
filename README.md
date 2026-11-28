@@ -1,38 +1,60 @@
 # Dailywork
 
-Student productivity and daily assistant web application.
+A student-focused productivity platform for organizing tasks, class schedules, documents, and daily workflows.
 
-## Stack
-- Python / FastAPI backend
-- HTML, CSS, JavaScript web client
-- SQLite (configurable database)
-- Optional Kivy companion
+## Tech stack
+- Python 3.11+
+- FastAPI REST backend
+- SQLAlchemy + SQLite (database URL configurable)
+- Vanilla HTML/CSS/JavaScript frontend
+- Optional Kivy mobile companion
 
-## Features
-- Authentication, profile and logout
-- Tasks and priorities
+## Features currently in the MVP
+- User registration, authentication, profile and logout
+- Task management with priority/status
 - Schedule management and CSV import
 - Dashboard
-- Assistant adapter (requires API configuration)
-- Admin and owner-protected diagnostics
-- PDF/DOCX/TXT extraction utilities
-- Drive upload service scaffolding
-- H-2 reminder service scaffolding
+- Assistant API adapter (requires configured provider credentials)
+- Admin dashboard and owner-restricted diagnostics
+- PDF/DOCX/TXT document extraction utilities
+- Google Drive upload service scaffold
+- H-2 reminder service scaffold
 
 ## Quick start
 ```bash
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
-# Linux/macOS: source .venv/bin/activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000 and API docs at /docs.
+Visit http://127.0.0.1:8000. Interactive API docs are at /docs.
 
-## Status
-This is an MVP foundation. Google Drive OAuth, reminder delivery scheduler, LMS auto-submit, coding-center UI and sandboxed code execution are not yet implemented. See README in the project archive and docs for details.
+## Run tests
+```bash
+pytest -q
+```
 
-## Security
-Do not commit .env, credentials, access tokens or real user data. Configure SECRET_KEY, ADMIN_EMAIL and OWNER_EMAIL before deployment.
+GitHub Actions CI runs the tests on Python 3.11 and 3.12 for pushes and pull requests.
+
+## Docker
+```bash
+docker compose up --build
+```
+
+## Repository layout
+- `app/`: API, models, auth, routers, and services
+- `web/`: frontend
+- `kivy_companion/`: optional mobile client
+- `tests/`: automated tests
+- `docs/`: deployment and security guidance
+
+## Roadmap / not yet complete
+Google Drive OAuth integration, scheduled reminder delivery, LMS auto-submit integrations, coding-center UI, and isolated code execution are not complete. Auto-submission and integrations must use official APIs and explicit user consent. This repo is an MVP foundation, not a production-ready service.
+
+## Security notes
+- Keep `.env`, credentials, tokens, local databases, and private user data out of git.
+- Set a strong `SECRET_KEY` and configure `ADMIN_EMAIL` and `OWNER_EMAIL` before deployment.
+- Read [Security](docs/SECURITY.md) and [Deployment](docs/DEPLOYMENT.md).
