@@ -52,3 +52,23 @@ def test_rate_limiter_prunes_expired_buckets_and_preserves_active_hits():
     assert ("/api/auth/login", "old-client") not in _rate_hits
     assert ("/api/auth/register", "expired-client") not in _rate_hits
     assert list(_rate_hits[("/api/auth/login", "active-client")]) == [3595.0]
+
+def test_expired_session_token_is_rejected():
+    from datetime import datetime, timedelta, timezone
+    from jose import jwt
+    from app.config import settings
+    from app.security import ALGORITHM
+
+    expired = jwt.encode(
+        {"sub": "42", "ver": 0, "exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
+        settings.secret_key,
+        algorithm=ALGORITHM,
+    )
+    assert decode_session(expired) is None
+
+
+def test_tampered_session_token_is_rejected():
+    token = create_token(42, 1)
+    header, payload, signature = token.split(".")
+    replacement = ("A" if signature[0] != "A" else "B") + signature[1:]
+    assert decode_session(header + "." + payload + "." + replacement) is None
