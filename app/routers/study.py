@@ -39,8 +39,8 @@ def delete_note(note_id: int, user: User = Depends(current_user), db: Session = 
 
 def build_plan(name, target_date, subjects, daily_minutes, tasks):
     today = date.today()
-    end = target_date or today + timedelta(days=14)
-    days = max(1, (end - today).days)
+    end = target_date or today + timedelta(days=13)
+    days = max(1, (end - today).days + 1)
     plan = []
     tasks = sorted([t for t in tasks if t.status != "done"], key=lambda t: (t.due_date or date.max, {"high":0,"medium":1,"low":2}.get(t.priority,1)))
     for i in range(days):
