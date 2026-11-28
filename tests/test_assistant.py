@@ -1,3 +1,4 @@
+import asyncio
 import pytest
 from pydantic import ValidationError
 
@@ -11,18 +12,16 @@ def test_assistant_prompt_is_trimmed_and_required():
         Ask(prompt="   ")
 
 
-@pytest.mark.asyncio
-async def test_assistant_returns_clear_local_fallback_when_unconfigured(monkeypatch):
+def test_assistant_returns_clear_local_fallback_when_unconfigured(monkeypatch):
     from app.config import settings
 
     monkeypatch.setattr(settings, "ai_base_url", "")
     monkeypatch.setattr(settings, "ai_api_key", "")
-    answer = await assistant.ask_ai("Bantu belajar")
+    answer = asyncio.run(assistant.ask_ai("Bantu belajar"))
     assert "AI belum dikonfigurasi" in answer
 
 
-@pytest.mark.asyncio
-async def test_assistant_rejects_provider_response_without_text(monkeypatch):
+def test_assistant_rejects_provider_response_without_text(monkeypatch):
     from app.config import settings
 
     class FakeResponse:
@@ -50,4 +49,4 @@ async def test_assistant_rejects_provider_response_without_text(monkeypatch):
     monkeypatch.setattr(assistant.httpx, "AsyncClient", FakeClient)
 
     with pytest.raises(ValueError, match="no text answer"):
-        await assistant.ask_ai("Bantu belajar")
+        asyncio.run(assistant.ask_ai("Bantu belajar"))
