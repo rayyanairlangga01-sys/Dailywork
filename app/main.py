@@ -27,7 +27,7 @@ for r in (auth.router, tasks.router, schedules.router, assistant.router, documen
 
 # Lightweight per-process abuse controls. For multiple workers, use a shared Redis limiter.
 _rate_hits = defaultdict(deque)
-_RATE_LIMITS = {"/api/auth/login": (10, 60), "/api/auth/register": (5, 3600), "/api/assistant/ask": (12, 60)}
+_RATE_LIMITS = {"/api/auth/login": (10, 60), "/api/auth/register": (5, 3600), "/api/auth/password/reset-request": (5, 3600), "/api/auth/password/reset": (10, 3600), "/api/assistant/ask": (12, 60)}
 static = Path(__file__).resolve().parent.parent / "web"
 app.mount("/static", StaticFiles(directory=static), name="static")
 
