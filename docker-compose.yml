@@ -1,0 +1,9 @@
+services:
+  dailywork:
+    build: .
+    ports: ["8000:8000"]
+    env_file: .env
+    volumes:
+      - dailywork_data:/app
+volumes:
+  dailywork_data:

@@ -1,0 +1,34 @@
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.orm import Session
+from app.db import get_db
+from app.models import User
+from app.schemas import RegisterIn, LoginIn, ProfileIn
+from app.security import hash_password, verify_password, create_token
+from app.deps import current_user
+from app.config import settings
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+@router.post("/register")
+def register(payload: RegisterIn, db: Session=Depends(get_db)):
+    email=payload.email.strip().lower()
+    if db.query(User).filter_by(email=email).first(): raise HTTPException(409,"Email already registered")
+    user=User(name=payload.name.strip(), email=email, password_hash=hash_password(payload.password),
+              is_admin=bool(settings.admin_email and email == settings.admin_email.lower()))
+    db.add(user); db.commit(); db.refresh(user)
+    return {"id":user.id,"name":user.name,"email":user.email}
+@router.post("/login")
+def login(payload: LoginIn, response: Response, db: Session=Depends(get_db)):
+    user=db.query(User).filter_by(email=payload.email.strip().lower()).first()
+    if not user or not verify_password(payload.password,user.password_hash): raise HTTPException(401,"Email or password incorrect")
+    response.set_cookie("dw_session",create_token(user.id),httponly=True,samesite="lax",secure=settings.session_cookie_secure,max_age=43200)
+    return {"user":{"id":user.id,"name":user.name,"email":user.email,"is_admin":user.is_admin}}
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie("dw_session"); return {"ok":True}
+@router.get("/me")
+def me(user: User=Depends(current_user)):
+    return {"id":user.id,"name":user.name,"email":user.email,"student_id":user.student_id,"program":user.program,"is_admin":user.is_admin}
+@router.put("/profile")
+def profile(payload: ProfileIn, user: User=Depends(current_user), db: Session=Depends(get_db)):
+    user.name=payload.name; user.student_id=payload.student_id; user.program=payload.program
+    db.commit(); return {"ok":True}

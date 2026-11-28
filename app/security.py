@@ -1,0 +1,22 @@
+from datetime import datetime, timedelta, timezone
+import hashlib, hmac, secrets
+from jose import jwt, JWTError
+from app.config import settings
+
+ALGORITHM = "HS256"
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 240_000)
+    return "pbkdf2_sha256$240000$" + salt.hex() + "$" + digest.hex()
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        _, rounds, salt, digest = stored.split("$")
+        calculated = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds)).hex()
+        return hmac.compare_digest(calculated, digest)
+    except Exception: return False
+def create_token(user_id: int):
+    exp = datetime.now(timezone.utc) + timedelta(hours=12)
+    return jwt.encode({"sub": str(user_id), "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
+def decode_token(token: str):
+    try: return int(jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])["sub"])
+    except (JWTError, ValueError, KeyError): return None

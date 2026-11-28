@@ -1,0 +1,42 @@
+from datetime import datetime, date
+from sqlalchemy import String, Boolean, DateTime, Date, Text, ForeignKey, Integer
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.db import Base
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    student_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    program: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    tasks = relationship("Task", back_populates="user", cascade="all,delete-orphan")
+    schedules = relationship("Schedule", back_populates="user", cascade="all,delete-orphan")
+
+class Task(Base):
+    __tablename__ = "tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(240))
+    description: Mapped[str] = mapped_column(Text, default="")
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    priority: Mapped[str] = mapped_column(String(20), default="medium")
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    drive_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    reminder_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    user = relationship("User", back_populates="tasks")
+
+class Schedule(Base):
+    __tablename__ = "schedules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    course: Mapped[str] = mapped_column(String(200))
+    lecturer: Mapped[str] = mapped_column(String(200), default="")
+    weekday: Mapped[int] = mapped_column(Integer) # 0 Monday
+    start_time: Mapped[str] = mapped_column(String(5))
+    end_time: Mapped[str] = mapped_column(String(5))
+    room: Mapped[str] = mapped_column(String(100), default="")
+    user = relationship("User", back_populates="schedules")
