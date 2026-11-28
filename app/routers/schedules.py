@@ -11,19 +11,36 @@ router = APIRouter(prefix="/api/schedules", tags=["schedules"])
 MAX_CSV_BYTES = 2 * 1024 * 1024
 MAX_CSV_ROWS = 500
 
+def ensure_no_overlap(user_id: int, payload: dict, db: Session, exclude_id: int | None = None):
+    query = db.query(Schedule).filter(
+        Schedule.user_id == user_id,
+        Schedule.weekday == payload["weekday"],
+        Schedule.start_time < payload["end_time"],
+        Schedule.end_time > payload["start_time"],
+    )
+    if exclude_id is not None:
+        query = query.filter(Schedule.id != exclude_id)
+    if query.first():
+        raise HTTPException(409, "Jadwal bertabrakan dengan jadwal kuliah lain.")
+
 @router.get("")
 def list_schedule(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.query(Schedule).filter_by(user_id=user.id).order_by(Schedule.weekday, Schedule.start_time).all()
 
 @router.post("")
 def create(payload: ScheduleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    item = Schedule(user_id=user.id, **payload.model_dump()); db.add(item); db.commit(); db.refresh(item); return item
+    values = payload.model_dump()
+    ensure_no_overlap(user.id, values, db)
+    item = Schedule(user_id=user.id, **values)
+    db.add(item); db.commit(); db.refresh(item); return item
 
 @router.put("/{item_id}")
 def update(item_id: int, payload: ScheduleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     item = db.get(Schedule, item_id)
     if not item or item.user_id != user.id: raise HTTPException(404, "Schedule not found")
-    for k, v in payload.model_dump().items(): setattr(item, k, v)
+    values = payload.model_dump()
+    ensure_no_overlap(user.id, values, db, exclude_id=item.id)
+    for k, v in values.items(): setattr(item, k, v)
     db.commit(); db.refresh(item); return item
 
 @router.delete("/{item_id}")
@@ -58,6 +75,13 @@ async def import_csv(file: UploadFile = File(...), user: User = Depends(current_
         raise
     except (UnicodeDecodeError, csv.Error, ValueError, TypeError, ValidationError):
         raise HTTPException(400, "Invalid CSV row data. Check weekday (0-6) and 24-hour start/end times.")
+    existing = db.query(Schedule).filter_by(user_id=user.id).all()
+    occupied = [(item.weekday, item.start_time, item.end_time) for item in existing]
+    for payload in validated:
+        for weekday, start, end in occupied:
+            if weekday == payload["weekday"] and start < payload["end_time"] and end > payload["start_time"]:
+                raise HTTPException(409, "CSV berisi jadwal yang bertabrakan dengan jadwal tersimpan atau baris lain.")
+        occupied.append((payload["weekday"], payload["start_time"], payload["end_time"]))
     for payload in validated:
         db.add(Schedule(user_id=user.id, **payload))
     db.commit()
