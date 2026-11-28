@@ -54,8 +54,7 @@ class DailyworkClient:
 
     def login(self, email: str, password: str):
         data = self._request("POST", "auth/login", {"email": email, "password": password})
-        user = data.get("user") if isinstance(data, dict) else None
-        if not isinstance(user, dict):
+        if not isinstance(data, dict) or not isinstance(data.get("user"), dict):
             raise APIError("Login response was invalid.")
         profile = self._request("GET", "auth/me")
         tasks = self.get_tasks()
