@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from datetime import date
 import re
+from urllib.parse import urlparse
 
 class RegisterIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
@@ -76,8 +77,9 @@ class TaskIn(BaseModel):
         if value is None or value.strip() == "":
             return None
         value = value.strip()
-        if not value.startswith(("https://", "http://")):
-            raise ValueError("Link must use http or https")
+        parsed = urlparse(value)
+        if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+            raise ValueError("Link must be a valid http or https URL")
         return value
 
 class ScheduleIn(BaseModel):
@@ -87,3 +89,17 @@ class ScheduleIn(BaseModel):
     start_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     end_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     room: str = Field(default="", max_length=100)
+
+    @field_validator("course")
+    @classmethod
+    def clean_course(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Course name cannot be blank")
+        return value
+
+    @model_validator(mode="after")
+    def validate_time_range(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("End time must be later than start time")
+        return self
