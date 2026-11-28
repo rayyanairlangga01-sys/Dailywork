@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from urllib.parse import urlsplit
 from time import monotonic
 from collections import defaultdict, deque
 from app.db import engine
@@ -17,6 +18,18 @@ def validate_production_settings():
         raise RuntimeError("Production requires SESSION_COOKIE_SECURE=true.")
     if not settings.admin_email:
         raise RuntimeError("Production requires ADMIN_EMAIL to be configured.")
+    for configured_origin in settings.trusted_origins.split(","):
+        origin = configured_origin.strip()
+        if not origin:
+            continue
+        parsed = urlsplit(origin)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
+            raise RuntimeError("Production TRUSTED_ORIGINS entries must be HTTPS origins without paths, credentials, queries, or fragments.")
+        try:
+            parsed.port  # Validate that any explicit port is numeric and in range.
+        except ValueError as exc:
+            raise RuntimeError("Production TRUSTED_ORIGINS contains an invalid port.") from exc
     smtp_configured = any((settings.smtp_host, settings.smtp_username, settings.smtp_password, settings.smtp_from))
     if smtp_configured:
         if not settings.smtp_host or not settings.smtp_from:
