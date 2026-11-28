@@ -1,10 +1,15 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import User, Task, Schedule, Note, StudyPlan
 from app.deps import admin_user, developer_user
+from app.config import settings
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+class RoleUpdate(BaseModel):
+    is_admin: bool
 
 
 @router.get("/stats")
@@ -59,3 +64,28 @@ def search_users(
 @router.get("/developer/diagnostics")
 def diagnostics(_: User = Depends(developer_user)):
     return {"service": "Daily work", "status": "ok", "developer_mode": True, "environment": "protected"}
+
+
+
+@router.patch("/users/{user_id}/role")
+def update_user_role(
+    user_id: int,
+    payload: RoleUpdate,
+    actor: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    if target.id == actor.id:
+        raise HTTPException(400, "You cannot change your own administrator role")
+    protected_emails = {e.lower() for e in (settings.admin_email, settings.owner_email) if e}
+    if target.email.lower() in protected_emails and not payload.is_admin:
+        raise HTTPException(403, "Configured administrator accounts cannot be demoted")
+    if target.is_admin == payload.is_admin:
+        return {"id": target.id, "is_admin": target.is_admin, "changed": False}
+    target.is_admin = payload.is_admin
+    target.token_version += 1
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "is_admin": target.is_admin, "changed": True}
