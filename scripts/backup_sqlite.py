@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote
 
 
 def sqlite_path_from_url(url: str) -> Path:
@@ -30,7 +30,7 @@ def create_backup(source: Path, destination_dir: Path) -> Path:
     if not source.is_file():
         raise FileNotFoundError(f"SQLite database not found: {source}")
     destination_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     target = destination_dir / f"dailywork-{timestamp}.sqlite3"
     fd, temp_name = tempfile.mkstemp(prefix=".dailywork-backup-", suffix=".tmp", dir=destination_dir)
     os.close(fd)
@@ -43,7 +43,11 @@ def create_backup(source: Path, destination_dir: Path) -> Path:
                 raise RuntimeError(f"Backup integrity check failed: {result}")
         os.chmod(temp_path, 0o600)
         temp_path.replace(target)
-        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        hasher = hashlib.sha256()
+        with target.open("rb") as backup_file:
+            for chunk in iter(lambda: backup_file.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        digest = hasher.hexdigest()
         target.with_suffix(target.suffix + ".sha256").write_text(f"{digest}  {target.name}\\n", encoding="utf-8")
         os.chmod(target.with_suffix(target.suffix + ".sha256"), 0o600)
         return target
