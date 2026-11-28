@@ -14,9 +14,16 @@ def verify_password(password: str, stored: str) -> bool:
         calculated = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds)).hex()
         return hmac.compare_digest(calculated, digest)
     except Exception: return False
-def create_token(user_id: int):
+def create_token(user_id: int, token_version: int = 0):
     exp = datetime.now(timezone.utc) + timedelta(hours=12)
-    return jwt.encode({"sub": str(user_id), "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
+    return jwt.encode({"sub": str(user_id), "ver": int(token_version), "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
+def decode_session(token: str):
+    try:
+        claims = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
+        return int(claims["sub"]), int(claims.get("ver", 0))
+    except (JWTError, ValueError, KeyError, TypeError):
+        return None
+
 def decode_token(token: str):
-    try: return int(jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])["sub"])
-    except (JWTError, ValueError, KeyError): return None
+    session = decode_session(token)
+    return session[0] if session else None
