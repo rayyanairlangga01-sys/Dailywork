@@ -120,3 +120,26 @@ def test_account_deletion_requires_password_and_removes_user_data():
     assert deleted.status_code == 200
     assert client.get("/api/auth/me", cookies={"dw_session": session}).status_code == 401
     assert client.post("/api/auth/login", json={"email": email, "password": "password123"}).status_code == 401
+
+
+def test_admin_endpoints_require_admin_and_return_system_summary(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "admin_email", "root-test@example.com")
+    admin_register = client.post("/api/auth/register", json={"name": "Root Admin", "email": "root-test@example.com", "password": "admin-password123"})
+    assert admin_register.status_code == 200
+    admin_login = client.post("/api/auth/login", json={"email": "root-test@example.com", "password": "admin-password123"})
+    assert admin_login.status_code == 200
+    admin_cookie = admin_login.cookies.get("dw_session")
+    assert client.get("/api/admin/stats", cookies={"dw_session": admin_cookie}).status_code == 200
+    stats = client.get("/api/admin/stats", cookies={"dw_session": admin_cookie}).json()
+    assert {"users", "admins", "tasks", "completed_tasks", "pending_tasks", "schedules", "notes", "study_plans"} <= stats.keys()
+    users = client.get("/api/admin/users", cookies={"dw_session": admin_cookie})
+    assert users.status_code == 200
+    assert any(item["email"] == "root-test@example.com" and item["admin"] for item in users.json())
+
+    normal_email = f"nonadmin-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Regular User", "email": normal_email, "password": "regular-password123"}).status_code == 200
+    normal_login = client.post("/api/auth/login", json={"email": normal_email, "password": "regular-password123"})
+    normal_cookie = normal_login.cookies.get("dw_session")
+    assert client.get("/api/admin/stats", cookies={"dw_session": normal_cookie}).status_code == 403
+    assert client.get("/api/admin/users", cookies={"dw_session": normal_cookie}).status_code == 403
