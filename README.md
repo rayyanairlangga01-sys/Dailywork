@@ -1,60 +1,73 @@
 # Dailywork
 
-A student-focused productivity platform for organizing tasks, class schedules, documents, and daily workflows.
+**Dailywork** is a student-focused productivity web app for tasks, schedules, study planning, notes, focus sessions, and AI-powered study support.
 
-## Tech stack
-- Python 3.11+
-- FastAPI REST backend
-- SQLAlchemy + SQLite (database URL configurable)
-- Vanilla HTML/CSS/JavaScript frontend
-- Optional Kivy mobile companion
+## Features
+- Dashboard with progress, deadlines, and class schedule.
+- Task CRUD, status and priority, search/filter.
+- Smart Priorities: explainable task ranking based on deadline, priority and status (heuristic, not ML).
+- Monthly calendar combining due dates and classes.
+- Browser deadline reminders (notifications work only while browser/app can run; not server push).
+- Weekly analytics and completed-task trend.
+- Focus timer / Pomodoro.
+- Study planner with deterministic study sessions and review cadence.
+- Course notes CRUD.
+- AI Tutor and Assistant adapter (needs a compatible provider configured).
+- Profile, admin and owner-only developer endpoints.
+- Document text extraction for PDF, DOCX, TXT and Markdown (8 MB limit).
+- Responsive frontend, theme switch, PWA shell cache, optional Kivy companion.
+- FastAPI backend with per-user ownership checks and cookie auth.
 
-## Features currently in the MVP
-- User registration, authentication, profile and logout
-- Task management with priority/status
-- Schedule management and CSV import
-- Dashboard
-- Assistant API adapter (requires configured provider credentials)
-- Admin dashboard and owner-restricted diagnostics
-- PDF/DOCX/TXT document extraction utilities
-- Google Drive upload service scaffold
-- H-2 reminder service scaffold
+## Tech
+Python 3.11+, FastAPI, SQLAlchemy, SQLite for local development, PostgreSQL supported, HTML/CSS/JavaScript, Docker.
 
-## Quick start
+## Quick start (local)
 ```bash
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
+# Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+# Set a unique SECRET_KEY (see below)
 uvicorn app.main:app --reload
 ```
+Open http://127.0.0.1:8000. API docs are available at /docs in development only.
 
-Visit http://127.0.0.1:8000. Interactive API docs are at /docs.
-
-## Run tests
+Generate a secret:
 ```bash
-pytest -q
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-
-GitHub Actions CI runs the tests on Python 3.11 and 3.12 for pushes and pull requests.
 
 ## Docker
 ```bash
-docker compose up --build
+cp .env.example .env
+# Configure the environment file; for production set ENVIRONMENT=production,
+# SESSION_COOKIE_SECURE=true and a long random SECRET_KEY.
+docker compose up --build -d
+docker compose logs -f dailywork
 ```
+The compose file binds to localhost by default and stores persistent app data in a named volume. Put a TLS reverse proxy in front before exposing it publicly. Read [deployment](docs/DEPLOYMENT.md).
 
-## Repository layout
-- `app/`: API, models, auth, routers, and services
-- `web/`: frontend
-- `kivy_companion/`: optional mobile client
-- `tests/`: automated tests
-- `docs/`: deployment and security guidance
+## Tests
+```bash
+pytest -q
+node --check web/app.js
+```
+CI runs tests on Python 3.11 and 3.12 and checks JavaScript syntax.
 
-## Roadmap / not yet complete
-Google Drive OAuth integration, scheduled reminder delivery, LMS auto-submit integrations, coding-center UI, and isolated code execution are not complete. Auto-submission and integrations must use official APIs and explicit user consent. This repo is an MVP foundation, not a production-ready service.
+## Configuration
+See [.env.example](.env.example). For production, configure secure cookies, a secret, an admin email, and trusted origins when reverse-proxy URL differs. AI features require a compatible OpenAI-style endpoint, API key and model.
 
-## Security notes
-- Keep `.env`, credentials, tokens, local databases, and private user data out of git.
-- Set a strong `SECRET_KEY` and configure `ADMIN_EMAIL` and `OWNER_EMAIL` before deployment.
-- Read [Security](docs/SECURITY.md) and [Deployment](docs/DEPLOYMENT.md).
+## Known limitations / before public launch
+- No email verification, password reset or account recovery yet.
+- No DB migration framework; schema creation is MVP-only. Use Alembic before long-term production upgrades.
+- Rate limiting is in-process (not shared between workers); use Redis-backed limits for multi-worker deployments.
+- No full CSRF token system; API origin validation and SameSite cookie are defense-in-depth, not a substitute for a security review.
+- Browser reminders are not push notifications and may not fire if browser is closed/suspended.
+- Study planning is rule-based; priority ranking is a heuristic; AI requires external credentials.
+- Google Drive, email/push reminders, LMS integrations and isolated code execution are not implemented.
+- Document uploads are limited, temporary, and text extraction only; do not upload sensitive/private documents to an untrusted deployment.
+- Back up the persistent data volume and database regularly.
+
+## Repository
+`app/` backend · `web/` frontend · `tests/` tests · `docs/` guides · `kivy_companion/` companion client.
