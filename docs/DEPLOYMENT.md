@@ -43,20 +43,18 @@ Do not put a live database URL in git. Schema changes are versioned with Alembic
 ## Hosting platforms
 On a Docker-compatible host, use the Dockerfile and set the environment variables. If the platform manages HTTPS and routes to the container, set `SESSION_COOKIE_SECURE=true` and configure `TRUSTED_ORIGINS` with your exact HTTPS domain. Use a persistent disk for uploads/data or managed PostgreSQL. The app needs an outbound connection only for configured AI provider integrations.
 
-## Render Blueprint (Docker + PostgreSQL)
+## Render Free demo deployment ($0)
 
-The repository includes `render.yaml` as a starter Blueprint. It creates a Docker web service in Singapore, managed PostgreSQL, and a persistent disk for uploads/data. It is intentionally configured with `autoDeploy: false` so production releases are approved manually. The Blueprint uses paid plans; review the Render plan/pricing shown before approving resource creation. Do not create it without confirming costs.
+For a no-cost demo, `render.yaml` provisions only a Free Docker web service. It does **not** provision PostgreSQL or a disk. The app uses SQLite and local uploads inside the container's ephemeral filesystem.
 
-1. Ensure your GitHub repository is connected to Render. In Render Dashboard, choose **New > Blueprint**, select this repository and branch `main`, and review the proposed services/plans.
-2. When prompted, enter the real administrator email address for `ADMIN_EMAIL`. Never use a placeholder or commit passwords. Render generates `SECRET_KEY`.
-3. Approve the Blueprint to provision the web service, database, and persistent disk. This creates resources but does not deploy automatically on every commit.
-4. Open the web service, verify its environment values, then trigger the first manual deploy. Wait for `/ready` health check to pass and copy the assigned HTTPS URL.
-5. Set `PUBLIC_APP_URL` to the assigned URL if the self-reference did not resolve. `TRUSTED_ORIGINS` may remain empty for same-origin use; if set, use the exact HTTPS origin only (no path/trailing slash).
-6. Bootstrap the administrator securely. Render's Docker service shell can be used to run `python scripts/bootstrap_admin.py` after the first deploy; it prompts for a password without echo. If shell access is unavailable, use the existing registration flow for the configured admin email then run the bootstrap script.
-7. Test account registration/login, create and update a task, reload and confirm persistence, test uploads, logout, and confirm `/ready`. Configure SMTP and verify password-reset email separately before enabling it.
-8. Before launch, check the database backup strategy, download/restore a test backup, and add a custom domain only after DNS/HTTPS is verified.
+1. Sign up at Render and connect this GitHub repository.
+2. Choose **New > Blueprint**, select repository `Dailywork` and branch `main`. Review that the proposed service plan is `free` and there are no paid databases/disks.
+3. Set the requested `ADMIN_EMAIL` environment value to an email you control. Render generates `SECRET_KEY`. Leave AI and SMTP settings empty.
+4. Create the service and wait for the deploy and `/ready` health check. The app URL will be an HTTPS `onrender.com` address.
+5. Open the URL and register an ordinary test account. **The free service does not provide shell access**, so the secure bootstrap-admin script cannot be run there; admin-only functions will not be available on this free demo.
+6. Test login, create a few tasks, check the dashboard and mobile layout, then log out.
 
-**Important:** Render managed Postgres and persistent disk have separate billing and backup policies. This starter Blueprint is not a completed production deployment; resource creation, secrets, email, domain, backup verification, and smoke tests remain operator tasks. Render's free database is not used here because free database instances expire.
+**Free tier limitations (important):** Render free services sleep after 15 minutes without traffic and may take around a minute to wake. They may restart at any time. The local filesystem is ephemeral: SQLite data and uploaded files can disappear on spin-down, restart, or redeploy. Do not store important, private, or irreplaceable information. Free Postgres, if used instead, expires after 30 days and has no backups; this blueprint deliberately avoids it. This setup is for learning and demo only, not production or reliable personal data storage.
 
 ## PWA verification
 
