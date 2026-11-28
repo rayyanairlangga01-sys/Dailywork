@@ -278,3 +278,47 @@ def test_schedule_csv_overlap_rejection_is_atomic():
     response = client.post("/api/schedules/import-csv", files={"file": ("overlap.csv", csv_data, "text/csv")}, headers=headers)
     assert response.status_code == 409
     assert client.get("/api/schedules", headers=headers).json() == []
+
+
+def test_account_deletion_removes_every_user_owned_record():
+    from datetime import datetime, timedelta
+    from app.db import SessionLocal
+    from app.models import User, Task, Schedule, Note, StudyPlan, PasswordResetToken
+    from app.security import hash_reset_token
+
+    email = f"complete-delete-{uuid4().hex[:10]}@example.com"
+    password = "complete-delete-password"
+    assert client.post("/api/auth/register", json={"name": "Complete Delete", "email": email, "password": password}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": password})
+    cookie = login.cookies.get("dw_session")
+    assert cookie
+    headers = {"Cookie": f"dw_session={cookie}"}
+
+    task = client.post("/api/tasks", headers=headers, json={"title": "Delete task"})
+    schedule = client.post("/api/schedules", headers=headers, json={
+        "course": "Delete course", "weekday": 1, "start_time": "08:00", "end_time": "09:00"
+    })
+    note = client.post("/api/study/notes", headers=headers, json={"title": "Delete note", "content": "private"})
+    plan = client.post("/api/study/plans", headers=headers, json={
+        "name": "Delete plan", "subjects": ["Math"], "daily_minutes": 30
+    })
+    assert all(response.status_code == 200 for response in (task, schedule, note, plan))
+
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=email).one()
+        user_id = user.id
+        db.add(PasswordResetToken(
+            user_id=user_id,
+            token_hash=hash_reset_token("test-reset-token-for-account-deletion"),
+            expires_at=datetime.utcnow() + timedelta(hours=1),
+        ))
+        db.commit()
+
+    deleted = client.request("DELETE", "/api/auth/account", headers=headers, json={"password": password})
+    assert deleted.status_code == 200, deleted.text
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+    with SessionLocal() as db:
+        assert db.get(User, user_id) is None
+        for model in (Task, Schedule, Note, StudyPlan, PasswordResetToken):
+            assert db.query(model).filter_by(user_id=user_id).count() == 0
