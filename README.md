@@ -29,6 +29,7 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env
 # Set a unique SECRET_KEY (see below)
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 Open http://127.0.0.1:8000. API docs are available at /docs in development only.
@@ -60,7 +61,7 @@ See [.env.example](.env.example). For production, configure secure cookies, a se
 
 ## Known limitations / before public launch
 - No email verification, password reset or account recovery yet.
-- No DB migration framework; schema creation is MVP-only. Use Alembic before long-term production upgrades.
+- Initial Alembic migration is included; review and test every future migration before deployment. Existing pre-Alembic databases need a one-time baseline stamp after backup and schema verification.
 - Rate limiting is in-process (not shared between workers); use Redis-backed limits for multi-worker deployments.
 - No full CSRF token system; API origin validation and SameSite cookie are defense-in-depth, not a substitute for a security review.
 - Browser reminders are not push notifications and may not fire if browser is closed/suspended.
