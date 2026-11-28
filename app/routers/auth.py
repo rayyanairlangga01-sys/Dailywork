@@ -14,6 +14,9 @@ import logging
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# Perform the same password-hash work for unknown emails to reduce login timing leaks.
+_DUMMY_PASSWORD_HASH = hash_password("dailywork-invalid-login-placeholder")
+
 @router.post("/register")
 def register(payload: RegisterIn, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
@@ -33,7 +36,9 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
 @router.post("/login")
 def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(email=payload.email.strip().lower()).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    password_hash = user.password_hash if user else _DUMMY_PASSWORD_HASH
+    password_valid = verify_password(payload.password, password_hash)
+    if not user or not password_valid:
         raise HTTPException(401, "Email or password incorrect")
     if not user.is_active:
         raise HTTPException(403, "Account suspended. Contact an administrator.")
