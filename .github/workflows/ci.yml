@@ -34,3 +34,13 @@ jobs:
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: cp .env.example .env && docker compose config --quiet
+      - name: Build container image
+        run: docker build --tag dailywork:ci .
