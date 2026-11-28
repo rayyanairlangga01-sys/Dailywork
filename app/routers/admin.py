@@ -9,6 +9,10 @@ from app.config import settings
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
+
+def _protected_admin_emails() -> set[str]:
+    return {email.strip().lower() for email in (settings.admin_email, settings.owner_email) if email and email.strip()}
+
 class RoleUpdate(BaseModel):
     is_admin: bool
 
@@ -83,7 +87,7 @@ def update_user_role(
         raise HTTPException(404, "User not found")
     if target.id == actor.id:
         raise HTTPException(400, "You cannot change your own administrator role")
-    protected_emails = {e.lower() for e in (settings.admin_email, settings.owner_email) if e}
+    protected_emails = _protected_admin_emails()
     if target.email.lower() in protected_emails and not payload.is_admin:
         raise HTTPException(403, "Configured administrator accounts cannot be demoted")
     if target.is_admin == payload.is_admin:
