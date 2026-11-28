@@ -1,0 +1,49 @@
+name: Extract Dailywork source archive
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract project ZIP
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("Dailywork_Project.zip")
+          if not archive.exists():
+              raise SystemExit("Dailywork_Project.zip missing from repository root")
+          with ZipFile(archive) as z:
+              for info in z.infolist():
+                  if info.is_dir():
+                      continue
+                  name = Path(info.filename)
+                  # Expected archive prefix; reject traversal and absolute paths.
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  parts = name.parts
+                  if parts and parts[0] == "dailywork":
+                      parts = parts[1:]
+                  if not parts:
+                      continue
+                  dest = Path(*parts)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(info))
+          PY
+      - name: Commit extracted source files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app web kivy_companion docs tests examples requirements.txt pyproject.toml Dockerfile docker-compose.yml .env.example
+          if git diff --cached --quiet; then
+            echo "No source changes to commit"
+            exit 0
+          fi
+          git commit -m "Extract Dailywork source from project archive"
+          git push
