@@ -48,7 +48,7 @@ def create_backup(source: Path, destination_dir: Path) -> Path:
             for chunk in iter(lambda: backup_file.read(1024 * 1024), b""):
                 hasher.update(chunk)
         digest = hasher.hexdigest()
-        target.with_suffix(target.suffix + ".sha256").write_text(f"{digest}  {target.name}\\n", encoding="utf-8")
+        target.with_suffix(target.suffix + ".sha256").write_text(f"{digest}  {target.name}\n", encoding="utf-8")
         os.chmod(target.with_suffix(target.suffix + ".sha256"), 0o600)
         return target
     finally:
