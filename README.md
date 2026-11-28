@@ -14,7 +14,8 @@
 - Course notes CRUD.
 - AI Tutor and Assistant adapter (needs a compatible provider configured).
 - Profile, admin and owner-only developer endpoints.
-- Password change and email-based recovery (SMTP must be configured; reset tokens are single-use and expire after 30 minutes).
+- Password change, email-based recovery (SMTP must be configured; single-use 30-minute reset tokens), and verified self-service account deletion.
+- Public privacy policy template at `/privacy` (replace operator/contact placeholders before launch).
 - Document text extraction for PDF, DOCX, TXT and Markdown (8 MB limit).
 - Responsive frontend, theme switch, PWA shell cache, optional Kivy companion.
 - FastAPI backend with per-user ownership checks and cookie auth.
@@ -61,7 +62,7 @@ CI runs tests on Python 3.11 and 3.12 and checks JavaScript syntax.
 See [.env.example](.env.example). For production, configure secure cookies, a secret, an admin email, and trusted origins when reverse-proxy URL differs. AI features require a compatible OpenAI-style endpoint, API key and model.
 
 ## Known limitations / before public launch
-- No email verification or self-service account deletion yet. Configure SMTP and the public HTTPS URL to enable account recovery.
+- No email verification. The privacy policy is a starter template and must be reviewed/filled by the deployment operator. Configure SMTP and the public HTTPS URL to enable account recovery.
 - Initial Alembic migration is included; review and test every future migration before deployment. Existing pre-Alembic databases need a one-time baseline stamp after backup and schema verification.
 - Rate limiting is in-process (not shared between workers); use Redis-backed limits for multi-worker deployments.
 - No full CSRF token system; API origin validation and SameSite cookie are defense-in-depth, not a substitute for a security review.
