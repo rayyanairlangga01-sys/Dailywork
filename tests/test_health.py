@@ -35,3 +35,20 @@ def test_same_origin_mutation_is_allowed(monkeypatch):
     monkeypatch.setattr(settings, "environment", "production")
     response = client.post("/api/auth/logout", headers={"Origin": "http://testserver"})
     assert response.status_code == 200
+
+def test_production_mail_configuration_requires_secure_public_url(monkeypatch):
+    from app.config import settings
+    from app.main import validate_production_settings
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "secret_key", "x" * 48)
+    monkeypatch.setattr(settings, "session_cookie_secure", True)
+    monkeypatch.setattr(settings, "admin_email", "admin@example.com")
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_from", "noreply@example.com")
+    monkeypatch.setattr(settings, "smtp_starttls", True)
+    monkeypatch.setattr(settings, "public_app_url", "http://example.com")
+    import pytest
+    with pytest.raises(RuntimeError, match="HTTPS PUBLIC_APP_URL"):
+        validate_production_settings()
+    monkeypatch.setattr(settings, "public_app_url", "https://example.com")
+    validate_production_settings()
