@@ -27,3 +27,23 @@ def test_register_login_and_task_ownership():
     assert client.get("/api/tasks").json() == []
     assert client.put(f"/api/tasks/{task_id}", json={"title": "Hijack", "priority": "low", "status": "done"}).status_code == 404
     assert client.delete(f"/api/tasks/{task_id}").status_code == 404
+
+def test_schedule_csv_import_is_validated_and_atomic():
+    email = f"csv-{uuid4().hex[:10]}@example.com"
+    register = client.post("/api/auth/register", json={"name": "CSV Tester", "email": email, "password": "password123"})
+    assert register.status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    assert login.status_code == 200
+    client.cookies.update(login.cookies)
+
+    good_csv = "course,lecturer,weekday,start_time,end_time,room\\nAlgebra,Dr A,0,08:00,09:30,R1\\n"
+    response = client.post("/api/schedules/import-csv", files={"file": ("classes.csv", good_csv, "text/csv")})
+    assert response.status_code == 200, response.text
+    assert response.json()["imported"] == 1
+
+    bad_csv = "course,lecturer,weekday,start_time,end_time,room\\nGood,Dr A,1,09:00,10:00,R2\\nBad,Dr B,9,09:00,10:00,R3\\n"
+    response = client.post("/api/schedules/import-csv", files={"file": ("invalid.csv", bad_csv, "text/csv")})
+    assert response.status_code == 400
+    schedules = client.get("/api/schedules").json()
+    assert len(schedules) == 1
+    assert schedules[0]["course"] == "Algebra"
