@@ -46,6 +46,6 @@ def test_backup_checksum_matches_and_same_second_backups_do_not_overwrite(tmp_pa
     assert backup_one != backup_two
     sidecar = backup_one.with_suffix(backup_one.suffix + ".sha256")
     expected = hashlib.sha256(backup_one.read_bytes()).hexdigest()
-    assert sidecar.read_text(encoding="utf-8").startswith(expected)
+    assert sidecar.read_text(encoding="utf-8") == f"{expected}  {backup_one.name}\n"
     with sqlite3.connect(backup_two) as conn:
         assert conn.execute("SELECT value FROM data").fetchone() == (42,)
