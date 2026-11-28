@@ -322,3 +322,21 @@ def test_account_deletion_removes_every_user_owned_record():
         assert db.get(User, user_id) is None
         for model in (Task, Schedule, Note, StudyPlan, PasswordResetToken):
             assert db.query(model).filter_by(user_id=user_id).count() == 0
+
+
+def test_login_performs_password_verification_for_unknown_email(monkeypatch):
+    from app.routers import auth as auth_router
+    checked_hashes = []
+
+    def record_verification(password, stored_hash):
+        checked_hashes.append(stored_hash)
+        return False
+
+    monkeypatch.setattr(auth_router, "verify_password", record_verification)
+    response = client.post("/api/auth/login", json={
+        "email": f"unknown-{uuid4().hex[:10]}@example.com",
+        "password": "password123",
+    })
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Email or password incorrect"
+    assert checked_hashes == [auth_router._DUMMY_PASSWORD_HASH]
