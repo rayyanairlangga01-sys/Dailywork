@@ -88,8 +88,15 @@ def change_password(payload: PasswordChangeIn, response: Response, user: User = 
 def request_password_reset(payload: PasswordResetRequestIn, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(email=payload.email).first()
     if user and settings.smtp_host and settings.smtp_from:
-        raw_token = secrets.token_urlsafe(32)
         now = datetime.utcnow()
+        cooldown = db.query(PasswordResetToken).filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.created_at >= now - timedelta(minutes=5),
+        ).first()
+        if cooldown:
+            return {"ok": True, "message": "If the account exists, a reset link will be sent."}
+        raw_token = secrets.token_urlsafe(32)
         db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).delete()
         reset_record = PasswordResetToken(
             user_id=user.id,
