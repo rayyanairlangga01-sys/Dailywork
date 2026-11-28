@@ -2,7 +2,7 @@
   "use strict";
 
   function dateKey(value) {
-    if (typeof value === "string" && value.length >= 10 &&
+    if (typeof value === "string" && value.length === 10 &&
         value[4] === "-" && value[7] === "-") {
       return value.slice(0, 10);
     }
