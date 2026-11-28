@@ -1,4 +1,4 @@
-const CACHE = "dailywork-shell-v2";
+const CACHE = "dailywork-shell-v3";
 const SHELL = ["/", "/static/style.css", "/static/app.js", "/static/date-utils.js", "/static/manifest.json", "/static/icon.svg"];
 
 self.addEventListener("install", event => {
