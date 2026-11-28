@@ -51,6 +51,20 @@ _rate_hits = defaultdict(deque)
 _RATE_LIMITS = {"/api/auth/login": (10, 60), "/api/auth/register": (5, 3600), "/api/auth/password/reset-request": (5, 3600), "/api/auth/password/reset": (10, 3600), "/api/assistant/ask": (12, 60)}
 _rate_cleanup_counter = 0
 
+
+def _apply_security_headers(response, request):
+    """Apply browser security headers to successful and middleware-rejected responses."""
+    if "reset_token" in request.query_params:
+        response.headers.setdefault("Cache-Control", "no-store")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+    if settings.environment.lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
 def _prune_rate_hits(now):
     """Drop expired limiter buckets to prevent unbounded per-process growth."""
     for key, hits in list(_rate_hits.items()):
@@ -73,12 +87,12 @@ async def security_and_limits(request: Request, call_next):
     origin = request.headers.get("origin")
     if path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
         if settings.environment.lower() == "production" and not origin:
-            return JSONResponse({"detail": "Origin header required"}, status_code=403)
+            return _apply_security_headers(JSONResponse({"detail": "Origin header required"}, status_code=403), request)
         if origin:
             expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
             trusted = {item.strip().rstrip("/") for item in settings.trusted_origins.split(",") if item.strip()}
             if origin.rstrip("/") not in trusted and origin.rstrip("/") != expected.rstrip("/"):
-                return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
+                return _apply_security_headers(JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403), request)
     limit = _RATE_LIMITS.get(path)
     if limit:
         global _rate_cleanup_counter
@@ -93,21 +107,12 @@ async def security_and_limits(request: Request, call_next):
         while hits and now - hits[0] > window:
             hits.popleft()
         if len(hits) >= maximum:
-            return JSONResponse({"detail": "Too many requests. Please try again later."}, status_code=429,
-                               headers={"Retry-After": str(max(1, int(window - (now-hits[0]))))})
+            rejected = JSONResponse({"detail": "Too many requests. Please try again later."}, status_code=429,
+                                    headers={"Retry-After": str(max(1, int(window - (now-hits[0]))))})
+            return _apply_security_headers(rejected, request)
         hits.append(now)
     response = await call_next(request)
-    if "reset_token" in request.query_params:
-        response.headers.setdefault("Cache-Control", "no-store")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
-    if settings.environment.lower() == "production":
-        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    return response
+    return _apply_security_headers(response, request)
 
 @app.get("/", include_in_schema=False)
 def home():
