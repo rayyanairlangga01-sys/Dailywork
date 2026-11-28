@@ -19,17 +19,23 @@ def test_study_plan_requires_subjects_and_minutes_in_range():
         StudyPlanIn(name="Plan", subjects=["Math"], daily_minutes=5)
 
 from datetime import date, timedelta
+from app.timeutils import local_today
 
-def test_study_plan_target_date_must_be_future_and_limited():
+def test_study_plan_target_date_must_be_future_and_limited(monkeypatch):
+    from app import timeutils
+    monkeypatch.setattr(timeutils, "local_today", lambda: date(2026, 11, 28))
     with pytest.raises(ValidationError):
-        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()-timedelta(days=1))
+        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date(2026, 11, 27))
     with pytest.raises(ValidationError):
-        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()+timedelta(days=181))
+        StudyPlanIn(name="Plan", subjects=["Math"], target_date=date(2027, 5, 28))
+    assert StudyPlanIn(name="Plan", subjects=["Math"], target_date=date(2026, 11, 28)).target_date == date(2026, 11, 28)
 
 
-def test_study_plan_includes_target_date():
+def test_study_plan_includes_target_date(monkeypatch):
+    from app import timeutils
     from app.routers.study import build_plan
-    target = date.today() + timedelta(days=2)
+    monkeypatch.setattr(timeutils, "local_today", lambda: date(2026, 11, 28))
+    target = date(2026, 11, 30)
     sessions = build_plan("Plan", target, ["Math"], 30, [])
     assert len(sessions) == 3
     assert sessions[-1]["date"] == target.isoformat()
