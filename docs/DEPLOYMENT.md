@@ -12,7 +12,7 @@
 1. Install Docker Engine and Compose.
 2. Copy `.env.example` to `.env`.
 3. Set `SECRET_KEY` using `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-4. For an internet-facing setup set `ENVIRONMENT=production`, `SESSION_COOKIE_SECURE=true`, a real `ADMIN_EMAIL`, and `TRUSTED_ORIGINS=https://your-domain.example`. Never use placeholder secrets.
+4. For an internet-facing setup set `ENVIRONMENT=production`, `SESSION_COOKIE_SECURE=true`, a real `ADMIN_EMAIL`, and `TRUSTED_ORIGINS=https://your-domain.example`. Never use placeholder secrets.\n5. Configure SMTP credentials and `PUBLIC_APP_URL=https://your-domain.example` to enable password reset emails.
 5. Start: `docker compose up --build -d`. The container runs `alembic upgrade head` before starting the server.
 6. Verify: `docker compose ps` and `curl http://127.0.0.1:8000/ready`.
 7. Logs: `docker compose logs -f dailywork`.
@@ -74,7 +74,7 @@ Backups contain personal student data. Store them on encrypted storage, restrict
 - [ ] Real domain and HTTPS configured.
 - [ ] Production secret generated and not committed.
 - [ ] Secure cookies enabled.
-- [ ] Admin email and trusted origins set.
+- [ ] Admin email and trusted origins set.\n- [ ] SMTP configured and password reset flow verified, if account recovery is enabled.
 - [ ] Database is persistent and backups/restores tested.
 - [ ] Health/readiness checked.
 - [ ] CI green on supported Python versions and JS syntax.
