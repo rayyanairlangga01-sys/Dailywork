@@ -8,7 +8,7 @@
 - Admin and owner diagnostics require server-side authorization.
 - Pydantic input validation for task, schedule, note, profile and study-plan fields.
 - File extensions allowlisted, document upload limited to 8 MB and extraction temporary files removed; CSV import limited to 2 MB / 500 rows and schema validated.
-- Login/register rate limits (per process), same-origin/trusted-origin checks for unsafe API requests (production rejects missing Origin), and security response headers.
+- Login/register/password-reset/AI rate limits (per process) with periodic cleanup of expired client buckets, same-origin/trusted-origin checks for unsafe API requests (production rejects missing Origin), and security response headers.
 - Production startup rejects the placeholder/short secret, insecure cookie configuration and missing admin email.
 - API docs disabled in production; health and DB readiness routes are separate.
 - Docker runs as a non-root user, excludes secrets and local data from build context, and uses a persistent data volume.
@@ -17,7 +17,7 @@
 ## Remaining risks / recommended before public launch
 - Rate limiting is process-local; configure a shared Redis limiter if multi-worker or multi-instance.
 - CSRF protection is origin validation plus SameSite cookie, not a synchronizer-token design; perform a security review.
-- No email verification or account deletion workflow yet. Password reset email delivery is disabled until SMTP is configured.
+- Email verification is not implemented. Account deletion is available and removes the user's tasks, schedules, notes, study plans, and reset tokens; retained backups may still contain historical data until retention expires. Password reset email delivery is disabled until SMTP is configured.
 - Logout and password changes increment the per-user token version, revoking previously issued sessions.
 - Password recovery uses random single-use tokens stored as SHA-256 hashes, expires after 30 minutes, and returns a non-enumerating request response.
 - Uploaded document extraction is not malware scanning and should not be used for sensitive documents in an untrusted environment.
