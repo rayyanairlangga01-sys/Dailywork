@@ -83,3 +83,32 @@ def test_pwa_manifest_declares_root_scope():
     manifest = response.json()
     assert manifest["scope"] == "/"
     assert manifest["start_url"] == "/"
+
+    
+def test_security_headers_are_present_on_origin_rejection():
+    response = client.post(
+        "/api/auth/register",
+        headers={"Origin": "https://malicious.example"},
+        json={"name": "Tester", "email": "blocked@example.com", "password": "password123"},
+    )
+    assert response.status_code == 403
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+
+def test_security_headers_are_present_on_rate_limit_rejection(monkeypatch):
+    import app.main as main_module
+
+    key = ("/api/auth/login", "testclient")
+    main_module._rate_hits.pop(key, None)
+    monkeypatch.setitem(main_module._RATE_LIMITS, "/api/auth/login", (1, 60))
+    payload = {"email": "missing@example.com", "password": "incorrect-password"}
+    first = client.post("/api/auth/login", json=payload)
+    assert first.status_code in (400, 401)
+    blocked = client.post("/api/auth/login", json=payload)
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+    assert blocked.headers["x-frame-options"] == "DENY"
+    assert blocked.headers["x-content-type-options"] == "nosniff"
+    main_module._rate_hits.pop(key, None)
