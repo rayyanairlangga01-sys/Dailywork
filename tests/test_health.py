@@ -59,3 +59,10 @@ def test_reset_token_page_disables_caching_and_referrers():
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["referrer-policy"] == "no-referrer"
+
+
+def test_privacy_policy_is_publicly_accessible():
+    response = client.get("/privacy")
+    assert response.status_code == 200
+    assert "Kebijakan Privasi" in response.text
+    assert "[ISI EMAIL KONTAK]" in response.text
