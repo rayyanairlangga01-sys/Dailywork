@@ -115,3 +115,52 @@ def test_admin_role_endpoint_blocks_self_and_configured_admin_demotion():
         settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
         db.close()
         engine.dispose()
+
+
+def test_admin_can_suspend_and_reactivate_user_and_revoke_sessions():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    target = User(name="Student", email="student@example.test", password_hash="hash", is_active=True, token_version=1)
+    db.add_all([actor, target]); db.commit()
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    from app.config import settings
+    old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
+    settings.admin_email, settings.owner_email = "admin@example.test", ""
+    client = TestClient(app)
+    try:
+        suspended = client.patch(f"/api/admin/users/{target.id}/status", json={"is_active": False})
+        assert suspended.status_code == 200 and suspended.json()["changed"]
+        assert target.is_active is False and target.token_version == 2
+        reactivated = client.patch(f"/api/admin/users/{target.id}/status", json={"is_active": True})
+        assert reactivated.status_code == 200 and target.is_active is True and target.token_version == 3
+    finally:
+        app.dependency_overrides.clear()
+        settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
+        db.close(); engine.dispose()
+
+
+def test_admin_cannot_suspend_self_or_configured_admin():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    protected = User(name="Owner", email="owner@example.test", password_hash="hash", is_admin=True)
+    db.add_all([actor, protected]); db.commit()
+    from app.config import settings
+    old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
+    settings.admin_email, settings.owner_email = "admin@example.test", "owner@example.test"
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    client = TestClient(app)
+    try:
+        assert client.patch(f"/api/admin/users/{actor.id}/status", json={"is_active": False}).status_code == 400
+        assert client.patch(f"/api/admin/users/{protected.id}/status", json={"is_active": False}).status_code == 403
+    finally:
+        app.dependency_overrides.clear()
+        settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
+        db.close(); engine.dispose()
