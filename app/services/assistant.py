@@ -10,4 +10,11 @@ async def ask_ai(prompt: str, system: str = "You are Daily work, a helpful stude
         response = await client.post(endpoint, json=payload, headers={"Authorization":f"Bearer {settings.ai_api_key}"})
         response.raise_for_status()
         data = response.json()
-    return data["choices"][0]["message"]["content"]
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ValueError("AI provider response has no choices")
+    message = choices[0].get("message") if isinstance(choices[0], dict) else None
+    answer = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("AI provider response has no text answer")
+    return answer.strip()
