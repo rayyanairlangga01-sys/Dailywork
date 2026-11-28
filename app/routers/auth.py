@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
 from app.db import get_db
-from app.models import User, PasswordResetToken
-from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn, PasswordResetRequestIn, PasswordResetIn
+from app.models import User, PasswordResetToken, Task, Schedule, Note, StudyPlan
+from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn, PasswordResetRequestIn, PasswordResetIn, AccountDeleteIn
 from app.security import hash_password, verify_password, create_token, decode_session, hash_reset_token
 from app.deps import current_user
 from app.config import settings
@@ -134,3 +134,18 @@ def reset_password(payload: PasswordResetIn, db: Session = Depends(get_db)):
     db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).update({"used_at": now})
     db.commit()
     return {"ok": True, "message": "Password reset. Please sign in."}
+
+
+@router.delete("/account")
+def delete_account(payload: AccountDeleteIn, response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
+    db.query(PasswordResetToken).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.query(Task).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.query(Schedule).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.query(Note).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.query(StudyPlan).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.delete(user)
+    db.commit()
+    response.delete_cookie("dw_session", path="/", secure=settings.session_cookie_secure, httponly=True, samesite="lax")
+    return {"ok": True, "message": "Account and associated data deleted."}
