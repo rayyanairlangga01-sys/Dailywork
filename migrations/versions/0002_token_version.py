@@ -13,7 +13,6 @@ depends_on = None
 
 def upgrade():
     op.add_column("users", sa.Column("token_version", sa.Integer(), nullable=False, server_default="0"))
-    op.alter_column("users", "token_version", server_default=None)
 
 def downgrade():
     op.drop_column("users", "token_version")
