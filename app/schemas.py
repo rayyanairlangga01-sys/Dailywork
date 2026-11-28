@@ -77,9 +77,20 @@ class TaskIn(BaseModel):
         if value is None or value.strip() == "":
             return None
         value = value.strip()
-        parsed = urlparse(value)
-        if parsed.scheme not in {"https", "http"} or not parsed.netloc:
-            raise ValueError("Link must be a valid http or https URL")
+        try:
+            parsed = urlparse(value)
+            # Accessing .port also validates that an explicit port is numeric
+            # and within the allowed TCP port range.
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("Link must be a valid http or https URL") from exc
+        if (
+            parsed.scheme not in {"https", "http"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("Link must be a valid http or https URL without credentials")
         return value
 
 class ScheduleIn(BaseModel):
