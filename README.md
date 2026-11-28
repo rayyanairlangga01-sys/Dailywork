@@ -51,6 +51,16 @@ docker compose logs -f dailywork
 ```
 The compose file binds to localhost by default and stores persistent app data in a named volume. Put a TLS reverse proxy in front before exposing it publicly. Read [deployment](docs/DEPLOYMENT.md), including the verified SQLite backup utility and restore drill.
 
+## Optional Kivy companion (read-only tasks)
+Install its dependencies and launch from the repository root:
+
+```bash
+pip install -r kivy_companion/requirements.txt
+python -m kivy_companion.main
+```
+
+Enter the server origin in the companion's login screen. On the same computer use `http://127.0.0.1:8000`; on a phone or another computer, use the host's reachable LAN address or HTTPS domain. Use HTTPS for real accounts; plain HTTP exposes credentials and session traffic to the network. It keeps the authenticated session in memory, shows the task list, supports refresh and logout, and does not edit task data. This is a desktop companion prototype; mobile packaging and device testing are not included in the web app's CI.
+
 ## Tests
 ```bash
 pytest -q
