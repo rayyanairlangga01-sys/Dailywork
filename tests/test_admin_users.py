@@ -68,6 +68,7 @@ def test_admin_can_promote_and_demote_user_and_revoke_sessions():
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[admin_user] = lambda: actor
     from app.config import settings
+    old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
     settings.admin_email = "admin@example.test"
     settings.owner_email = ""
     client = TestClient(app)
@@ -98,6 +99,7 @@ def test_admin_role_endpoint_blocks_self_and_configured_admin_demotion():
     db.add_all([actor, other])
     db.commit()
     from app.config import settings
+    old_admin_email, old_owner_email = settings.admin_email, settings.owner_email
     settings.admin_email = "admin@example.test"
     settings.owner_email = "protected@example.test"
     app.dependency_overrides[get_db] = lambda: db
@@ -110,5 +112,6 @@ def test_admin_role_endpoint_blocks_self_and_configured_admin_demotion():
         assert protected_change.status_code == 403
     finally:
         app.dependency_overrides.clear()
+        settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
         db.close()
         engine.dispose()
