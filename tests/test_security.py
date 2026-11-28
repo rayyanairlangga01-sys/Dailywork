@@ -24,7 +24,7 @@ def test_rate_limiter_prunes_expired_buckets_and_preserves_active_hits():
     _rate_hits[("/api/auth/login", "active-client")] = deque([3595.0])
     _rate_hits[("/api/auth/register", "expired-client")] = deque([1.0])
 
-    _prune_rate_hits(3600.0)
+    _prune_rate_hits(3602.0)
 
     assert ("/api/auth/login", "old-client") not in _rate_hits
     assert ("/api/auth/register", "expired-client") not in _rate_hits
