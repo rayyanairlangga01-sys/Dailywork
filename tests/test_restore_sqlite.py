@@ -23,6 +23,8 @@ def test_restore_replaces_database_and_creates_verified_safety_backup(tmp_path):
     target = tmp_path / "active.sqlite3"
     make_db(source, "from backup")
     make_db(target, "current data")
+    stale_shm = target.with_name(target.name + "-shm")
+    stale_shm.write_bytes(b"stale sidecar")
     backup = create_backup(source, tmp_path / "backups")
 
     safety = restore_backup(backup, target, tmp_path / "safety")
@@ -32,6 +34,7 @@ def test_restore_replaces_database_and_creates_verified_safety_backup(tmp_path):
     assert read_value(safety) == "current data"
     assert read_value(target) == "from backup"
     assert target.stat().st_mode & 0o777 == 0o600
+    assert not stale_shm.exists()
 
 
 def test_restore_to_new_database_does_not_create_safety_backup(tmp_path):
