@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import User
-from app.schemas import RegisterIn, LoginIn, ProfileIn
+from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn
 from app.security import hash_password, verify_password, create_token, decode_session
 from app.deps import current_user
 from app.config import settings
@@ -72,3 +72,13 @@ def profile(payload: ProfileIn, user: User = Depends(current_user), db: Session 
     db.commit()
     db.refresh(user)
     return {"ok": True, "name": user.name}
+
+@router.post("/password/change")
+def change_password(payload: PasswordChangeIn, response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    db.commit()
+    response.delete_cookie("dw_session", path="/", secure=settings.session_cookie_secure, httponly=True, samesite="lax")
+    return {"ok": True, "message": "Password changed. Please sign in again."}
