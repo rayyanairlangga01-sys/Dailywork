@@ -340,3 +340,23 @@ def test_login_performs_password_verification_for_unknown_email(monkeypatch):
     assert response.status_code == 401
     assert response.json()["detail"] == "Email or password incorrect"
     assert checked_hashes == [auth_router._DUMMY_PASSWORD_HASH]
+
+def test_session_cookie_uses_http_only_lax_and_configured_secure_flag(monkeypatch):
+    from app.config import settings
+
+    email = f"cookie-{uuid4().hex[:10]}@example.com"
+    registered = client.post("/api/auth/register", json={
+        "name": "Cookie Tester", "email": email, "password": "password123"
+    })
+    assert registered.status_code == 200
+
+    monkeypatch.setattr(settings, "session_cookie_secure", True)
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    assert login.status_code == 200
+
+    cookie_headers = [value for value in login.headers.get_list("set-cookie") if value.startswith("dw_session=")]
+    assert len(cookie_headers) == 1
+    cookie = cookie_headers[0].lower()
+    assert "httponly" in cookie
+    assert "secure" in cookie
+    assert "samesite=lax" in cookie
