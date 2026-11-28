@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     admin_email: str = ""
     owner_email: str = ""
     session_cookie_secure: bool = False
+    trusted_origins: str = ""
     ai_base_url: str = ""
     ai_api_key: str = ""
     ai_model: str = ""
