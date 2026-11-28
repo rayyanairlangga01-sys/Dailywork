@@ -17,7 +17,7 @@
 ## Remaining risks / recommended before public launch
 - Rate limiting is process-local; configure a shared Redis limiter if multi-worker or multi-instance.
 - CSRF protection is origin validation plus SameSite cookie, not a synchronizer-token design; perform a security review.
-- No email verification, password reset, or account deletion workflow yet.
+- No email verification or account deletion workflow yet. Password reset email delivery is disabled until SMTP is configured.
 - Logout and password changes increment the per-user token version, revoking previously issued sessions.
 - Password recovery uses random single-use tokens stored as SHA-256 hashes, expires after 30 minutes, and returns a non-enumerating request response.
 - Uploaded document extraction is not malware scanning and should not be used for sensitive documents in an untrusted environment.
