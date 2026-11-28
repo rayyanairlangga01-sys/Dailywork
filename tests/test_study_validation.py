@@ -25,3 +25,11 @@ def test_study_plan_target_date_must_be_future_and_limited():
         StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()-timedelta(days=1))
     with pytest.raises(ValidationError):
         StudyPlanIn(name="Plan", subjects=["Math"], target_date=date.today()+timedelta(days=181))
+
+
+def test_study_plan_includes_target_date():
+    from app.routers.study import build_plan
+    target = date.today() + timedelta(days=2)
+    sessions = build_plan("Plan", target, ["Math"], 30, [])
+    assert len(sessions) == 3
+    assert sessions[-1]["date"] == target.isoformat()
