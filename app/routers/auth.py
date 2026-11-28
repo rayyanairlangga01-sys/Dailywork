@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import User
 from app.schemas import RegisterIn, LoginIn, ProfileIn
-from app.security import hash_password, verify_password, create_token
+from app.security import hash_password, verify_password, create_token, decode_session
 from app.deps import current_user
 from app.config import settings
 
@@ -32,7 +32,7 @@ def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
         raise HTTPException(401, "Email or password incorrect")
     response.set_cookie(
         "dw_session",
-        create_token(user.id),
+        create_token(user.id, user.token_version),
         httponly=True,
         samesite="lax",
         secure=settings.session_cookie_secure,
@@ -42,7 +42,14 @@ def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
     return {"user": {"id": user.id, "name": user.name, "email": user.email, "is_admin": user.is_admin}}
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    token = request.cookies.get("dw_session")
+    session = decode_session(token) if token else None
+    if session:
+        user = db.get(User, session[0])
+        if user and user.token_version == session[1]:
+            user.token_version += 1
+            db.commit()
     response.delete_cookie("dw_session", path="/", secure=settings.session_cookie_secure, httponly=True, samesite="lax")
     return {"ok": True}
 
