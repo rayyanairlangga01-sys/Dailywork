@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 from app.db import Base, get_db
 from app.main import app
 from app.deps import admin_user
-from app.models import User
+from app.models import User, AdminAuditLog
 
 
 def test_admin_user_search_is_filtered_and_paginated():
@@ -164,3 +164,37 @@ def test_admin_cannot_suspend_self_or_configured_admin():
         app.dependency_overrides.clear()
         settings.admin_email, settings.owner_email = old_admin_email, old_owner_email
         db.close(); engine.dispose()
+
+
+def test_admin_system_monitor_and_audit_log_endpoints():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    actor = User(name="Admin", email="admin@example.test", password_hash="hash", is_admin=True)
+    active = User(name="Active", email="active@example.test", password_hash="hash", is_active=True)
+    suspended = User(name="Suspended", email="suspended@example.test", password_hash="hash", is_active=False)
+    db.add_all([actor, active, suspended])
+    db.commit()
+    db.add(AdminAuditLog(actor_user_id=actor.id, target_user_id=suspended.id, action="account_status", detail="is_active=False"))
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[admin_user] = lambda: actor
+    client = TestClient(app)
+    try:
+        monitor = client.get("/api/admin/system")
+        assert monitor.status_code == 200
+        data = monitor.json()
+        assert data["status"] == "operational"
+        assert data["database"] == "ok"
+        assert data["users_active"] == 2
+        assert data["users_suspended"] == 1
+        assert data["audit_events"] == 1
+        log = client.get("/api/admin/audit-log?limit=10")
+        assert log.status_code == 200
+        assert log.json()["total"] == 1
+        assert log.json()["items"][0]["action"] == "account_status"
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        engine.dispose()
