@@ -35,11 +35,14 @@ app.mount("/static", StaticFiles(directory=static), name="static")
 async def security_and_limits(request: Request, call_next):
     path = request.url.path
     origin = request.headers.get("origin")
-    if origin and path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
-        expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
-        trusted = {item.strip().rstrip("/") for item in settings.trusted_origins.split(",") if item.strip()}
-        if origin.rstrip("/") not in trusted and origin.rstrip("/") != expected.rstrip("/"):
-            return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
+    if path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if settings.environment.lower() == "production" and not origin:
+            return JSONResponse({"detail": "Origin header required"}, status_code=403)
+        if origin:
+            expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
+            trusted = {item.strip().rstrip("/") for item in settings.trusted_origins.split(",") if item.strip()}
+            if origin.rstrip("/") not in trusted and origin.rstrip("/") != expected.rstrip("/"):
+                return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
     limit = _RATE_LIMITS.get(path)
     if limit:
         maximum, window = limit
