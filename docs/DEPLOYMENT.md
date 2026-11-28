@@ -66,6 +66,14 @@ docker compose exec -T dailywork python scripts/backup_sqlite.py --destination /
 
 It uses SQLite's online backup API, checks the copy with `PRAGMA integrity_check`, writes a SHA-256 sidecar, and keeps backup files private (mode 0600). It does **not** support PostgreSQL; use `pg_dump` and a managed backup/snapshot policy for PostgreSQL.
 
+To verify a selected backup before restoring it, run:
+
+```bash
+docker compose exec -T dailywork python scripts/backup_sqlite.py --verify-backup /app/data/backups/DAILYWORK-BACKUP.sqlite3
+```
+
+The verifier checks that the sidecar belongs to the selected filename, recomputes SHA-256, and runs SQLite's integrity check. Replace the example filename with the exact backup filename printed by the backup command.
+
 Schedule the command daily using the host's scheduler (cron/systemd timer or the hosting platform's scheduled job). Example cron (runs at 02:15 daily; adapt the path to your deployment):
 
 ```cron
