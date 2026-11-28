@@ -250,3 +250,31 @@ def test_auth_rate_limit_returns_retry_after():
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) >= 1
     _rate_hits[key].clear()
+
+
+def test_schedule_overlap_is_rejected_and_adjacent_slots_are_allowed():
+    email = f"overlap-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Overlap Tester", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    cookie = login.cookies.get("dw_session")
+    headers = {"Cookie": f"dw_session={cookie}"}
+    base = {"course": "Calculus", "weekday": 2, "start_time": "08:00", "end_time": "09:00"}
+    assert client.post("/api/schedules", json=base, headers=headers).status_code == 200
+    adjacent = {**base, "course": "Physics", "start_time": "09:00", "end_time": "10:00"}
+    assert client.post("/api/schedules", json=adjacent, headers=headers).status_code == 200
+    overlap = {**base, "course": "Chemistry", "start_time": "08:30", "end_time": "09:30"}
+    response = client.post("/api/schedules", json=overlap, headers=headers)
+    assert response.status_code == 409
+    assert "bertabrakan" in response.json()["detail"].lower()
+
+
+def test_schedule_csv_overlap_rejection_is_atomic():
+    email = f"csv-overlap-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "CSV Overlap", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    cookie = login.cookies.get("dw_session")
+    headers = {"Cookie": f"dw_session={cookie}"}
+    csv_data = "course,lecturer,weekday,start_time,end_time,room" + chr(10) + "Math,Dr A,3,08:00,09:00,R1" + chr(10) + "Biology,Dr B,3,08:30,09:30,R2" + chr(10)
+    response = client.post("/api/schedules/import-csv", files={"file": ("overlap.csv", csv_data, "text/csv")}, headers=headers)
+    assert response.status_code == 409
+    assert client.get("/api/schedules", headers=headers).json() == []
