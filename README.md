@@ -13,7 +13,7 @@
 - Study planner with deterministic study sessions and review cadence.
 - Course notes CRUD.
 - AI Tutor and Assistant adapter (needs a compatible provider configured).
-- Profile, admin and owner-only developer endpoints.
+- Profile, admin and owner-only developer endpoints. Secure admin bootstrap script (`scripts/bootstrap_admin.py`) prompts for credentials and never writes passwords into the repository.
 - Password change, email-based recovery (SMTP must be configured; single-use 30-minute reset tokens), and verified self-service account deletion.
 - Public privacy policy template at `/privacy` (replace operator/contact placeholders before launch).
 - Document text extraction for PDF, DOCX, TXT and Markdown (8 MB limit).
