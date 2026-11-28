@@ -5,7 +5,13 @@ Run after database migrations: python scripts/bootstrap_admin.py
 The password is prompted (not echoed) and is never stored in source or logs.
 """
 from getpass import getpass
+from pathlib import Path
+import sys
 from sqlalchemy.orm import Session
+
+# Ensure direct execution from scripts/ resolves the project package.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from app.config import settings
 from app.db import SessionLocal
