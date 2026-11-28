@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from app.timeutils import local_today
 import json
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -38,7 +39,7 @@ def delete_note(note_id: int, user: User = Depends(current_user), db: Session = 
     return {"ok": True}
 
 def build_plan(name, target_date, subjects, daily_minutes, tasks):
-    today = date.today()
+    today = local_today()
     end = target_date or today + timedelta(days=13)
     days = max(1, (end - today).days + 1)
     plan = []
