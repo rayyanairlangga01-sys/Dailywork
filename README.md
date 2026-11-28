@@ -13,7 +13,8 @@
 - Study planner with deterministic study sessions and review cadence.
 - Course notes CRUD.
 - AI Tutor and Assistant adapter (needs a compatible provider configured).
-- Profile, admin and owner-only developer endpoints.\n- Password change and email-based recovery (SMTP must be configured; reset tokens are single-use and expire after 30 minutes).
+- Profile, admin and owner-only developer endpoints.
+- Password change and email-based recovery (SMTP must be configured; reset tokens are single-use and expire after 30 minutes).
 - Document text extraction for PDF, DOCX, TXT and Markdown (8 MB limit).
 - Responsive frontend, theme switch, PWA shell cache, optional Kivy companion.
 - FastAPI backend with per-user ownership checks and cookie auth.
