@@ -35,6 +35,8 @@ jobs:
       - name: Verify database migrations
         run: DATABASE_URL=sqlite:///./migration-ci.db alembic upgrade head
       - name: Run tests
+        env:
+          DATABASE_URL: sqlite:///./migration-ci.db
         run: pytest -q
 
   container:
