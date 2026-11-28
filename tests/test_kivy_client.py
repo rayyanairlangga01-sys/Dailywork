@@ -88,7 +88,10 @@ def test_client_uses_server_error_detail():
 
 
 def test_client_reports_network_failure_without_leaking_request_details():
-    client = DailyworkClient("http://127.0.0.1:1")
+    import requests
+
+    client = DailyworkClient("http://127.0.0.1:8000")
+    client.session.request = lambda *args, **kwargs: (_ for _ in ()).throw(requests.ConnectionError("secret connection detail"))
     with pytest.raises(APIError, match="Could not connect"):
         client.get_tasks()
     client.session.close()
