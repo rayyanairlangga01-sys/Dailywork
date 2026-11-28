@@ -30,7 +30,7 @@ def test_login_keeps_cookie_session_and_loads_profile_and_tasks():
             self.wfile.write(encoded)
 
         def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))\n            body = json.loads(raw) if raw else None
             requests_seen.append((self.command, self.path, body, self.headers.get("Cookie"), self.headers.get("Origin")))
             if self.path == "/api/auth/login":
                 self._send(200, {"user": {"id": 7}}, cookie=True)
