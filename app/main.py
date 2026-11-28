@@ -80,6 +80,10 @@ async def security_and_limits(request: Request, call_next):
 def home():
     return FileResponse(static / "index.html")
 
+@app.get("/privacy", include_in_schema=False)
+def privacy():
+    return FileResponse(static / "privacy.html")
+
 @app.get("/health")
 def health():
     return {"status": "healthy"}
