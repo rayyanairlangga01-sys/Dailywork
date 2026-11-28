@@ -43,8 +43,30 @@ On a Docker-compatible host, use the Dockerfile and set the environment variable
 - `/ready`: database readiness (returns 503 if DB cannot be reached).
 - Container health check uses `/ready`.
 
-## Backup and restore
-Back up your database and any persistent user data on a schedule; test restores. For SQLite, stop writes or use SQLite's backup mechanism before copying. For PostgreSQL, use provider snapshots or `pg_dump`. Keep backups encrypted and access-controlled.
+## Automated SQLite backups
+
+The repository includes a verified online SQLite backup utility. For Docker Compose, keep backups in the persistent data volume:
+
+```bash
+docker compose exec -T dailywork python scripts/backup_sqlite.py --destination /app/data/backups --retention-days 30
+```
+
+It uses SQLite's online backup API, checks the copy with `PRAGMA integrity_check`, writes a SHA-256 sidecar, and keeps backup files private (mode 0600). It does **not** support PostgreSQL; use `pg_dump` and a managed backup/snapshot policy for PostgreSQL.
+
+Schedule the command daily using the host's scheduler (cron/systemd timer or the hosting platform's scheduled job). Example cron (runs at 02:15 daily; adapt the path to your deployment):
+
+```cron
+15 2 * * * cd /path/to/Dailywork && docker compose exec -T dailywork python scripts/backup_sqlite.py --destination /app/data/backups --retention-days 30 >> /var/log/dailywork-backup.log 2>&1
+```
+
+### SQLite restore drill
+
+1. Stop the service: `docker compose stop dailywork`.
+2. Verify the backup checksum: `cd /app/data/backups && sha256sum -c dailywork-YYYYMMDDTHHMMSSZ.sqlite3.sha256`.
+3. Copy the chosen backup over the database file (confirm the exact path from `DATABASE_URL`; default is `/app/data/dailywork.db`): `cp /app/data/backups/dailywork-YYYYMMDDTHHMMSSZ.sqlite3 /app/data/dailywork.db`.
+4. Start: `docker compose up -d dailywork`; verify `/ready` and sign in. Keep the original database and backup until restore is confirmed.
+
+Backups contain personal student data. Store them on encrypted storage, restrict access, and preferably copy them to a separate provider/location. A backup on the same disk does not protect against disk failure.
 
 ## Release checklist
 - [ ] Real domain and HTTPS configured.
