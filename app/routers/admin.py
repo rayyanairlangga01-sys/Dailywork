@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.db import get_db
-from app.models import User, Task, Schedule, Note, StudyPlan
+from app.models import User, Task, Schedule, Note, StudyPlan, AdminAuditLog
 from app.deps import admin_user, developer_user
 from app.config import settings
 
@@ -55,7 +55,7 @@ def search_users(
     rows = query.order_by(User.created_at.desc(), User.id.desc()).offset(offset).limit(limit).all()
     return {
         "items": [
-            {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "created_at": u.created_at.isoformat()}
+            {"id": u.id, "name": u.name, "email": u.email, "admin": u.is_admin, "active": u.is_active, "created_at": u.created_at.isoformat()}
             for u in rows
         ],
         "total": total,
@@ -89,6 +89,7 @@ def update_user_role(
         return {"id": target.id, "is_admin": target.is_admin, "changed": False}
     target.is_admin = payload.is_admin
     target.token_version += 1
+    db.add(AdminAuditLog(actor_user_id=actor.id, target_user_id=target.id, action="role_changed", detail="is_admin=" + str(payload.is_admin)))
     db.commit()
     db.refresh(target)
     return {"id": target.id, "is_admin": target.is_admin, "changed": True}
@@ -113,6 +114,22 @@ def update_user_status(
         return {"id": target.id, "is_active": target.is_active, "changed": False}
     target.is_active = payload.is_active
     target.token_version += 1
+    db.add(AdminAuditLog(actor_user_id=actor.id, target_user_id=target.id, action="account_status", detail="is_active=" + str(payload.is_active)))
     db.commit()
     db.refresh(target)
     return {"id": target.id, "is_active": target.is_active, "changed": True}
+
+
+@router.get("/audit-log")
+def audit_log(
+    _: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    query = db.query(AdminAuditLog)
+    total = query.count()
+    rows = query.order_by(AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc()).offset(offset).limit(limit).all()
+    return {"items": [{"id": row.id, "actor_id": row.actor_user_id, "target_id": row.target_user_id,
+                      "action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
+                     for row in rows], "total": total, "limit": limit, "offset": offset}
