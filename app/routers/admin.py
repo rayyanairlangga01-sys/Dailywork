@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from app.db import get_db
 from app.models import User, Task, Schedule, Note, StudyPlan, AdminAuditLog
 from app.deps import admin_user, developer_user
@@ -139,7 +140,7 @@ def audit_log(
 def system_overview(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     from datetime import datetime
     try:
-        db.execute(__import__("sqlalchemy").text("SELECT 1"))
+        db.execute(text("SELECT 1"))
         database_status = "ok"
     except Exception:
         database_status = "unavailable"
