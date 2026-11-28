@@ -98,6 +98,38 @@ def test_password_reset_request_and_token_are_single_use(monkeypatch):
     assert client.post("/api/auth/password/reset", json={"token": sent["token"], "new_password": "anotherpassword"}).status_code == 400
     assert client.post("/api/auth/login", json={"email": email, "password": "newpassword789"}).status_code == 200
 
+def test_password_change_invalidates_outstanding_password_reset_link(monkeypatch):
+    from app.config import settings
+    from app.routers import auth as auth_router
+
+    email = f"reset-change-{uuid4().hex[:10]}@example.com"
+    password = "password123"
+    assert client.post("/api/auth/register", json={
+        "name": "Reset Change Tester", "email": email, "password": password
+    }).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": password})
+    session = login.cookies.get("dw_session")
+    sent = {}
+    monkeypatch.setattr(settings, "smtp_host", "smtp.test")
+    monkeypatch.setattr(settings, "smtp_from", "noreply@example.com")
+    monkeypatch.setattr(auth_router, "send_password_reset_email",
+                        lambda to, token: (sent.update({"token": token}) or True))
+    requested = client.post("/api/auth/password/reset-request", json={"email": email})
+    assert requested.status_code == 200
+    assert sent.get("token")
+
+    changed = client.post("/api/auth/password/change", cookies={"dw_session": session},
+                          json={"current_password": password, "new_password": "changed-password456"})
+    assert changed.status_code == 200
+    stale_reset = client.post("/api/auth/password/reset", json={
+        "token": sent["token"], "new_password": "attacker-password789"
+    })
+    assert stale_reset.status_code == 400
+    assert client.post("/api/auth/login", json={
+        "email": email, "password": "changed-password456"
+    }).status_code == 200
+
+
 def test_password_reset_request_does_not_reveal_unknown_email():
     response = client.post("/api/auth/password/reset-request", json={"email": "missing@example.com"})
     assert response.status_code == 200
