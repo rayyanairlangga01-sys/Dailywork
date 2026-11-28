@@ -102,3 +102,21 @@ def test_password_reset_request_does_not_reveal_unknown_email():
     response = client.post("/api/auth/password/reset-request", json={"email": "missing@example.com"})
     assert response.status_code == 200
     assert response.json() == {"ok": True, "message": "If the account exists, a reset link will be sent."}
+
+
+def test_account_deletion_requires_password_and_removes_user_data():
+    email = f"delete-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Delete Tester", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    session = login.cookies.get("dw_session")
+    assert session
+    task = client.post("/api/tasks", cookies={"dw_session": session}, json={"title": "To delete"})
+    note = client.post("/api/study/notes", cookies={"dw_session": session}, json={"title": "Private note", "content": "data"})
+    assert task.status_code == 200 and note.status_code == 200
+    rejected = client.delete("/api/auth/account", cookies={"dw_session": session}, json={"password": "wrong-password"})
+    assert rejected.status_code == 400
+    assert client.get("/api/auth/me", cookies={"dw_session": session}).status_code == 200
+    deleted = client.delete("/api/auth/account", cookies={"dw_session": session}, json={"password": "password123"})
+    assert deleted.status_code == 200
+    assert client.get("/api/auth/me", cookies={"dw_session": session}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": email, "password": "password123"}).status_code == 401
