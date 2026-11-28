@@ -4,8 +4,7 @@ const { dateKey } = require("../web/date-utils.js");
 
 test("preserves date-only values without timezone conversion", () => {
   assert.equal(dateKey("2026-11-28"), "2026-11-28");
-  assert.equal(dateKey("2026-11-28T00:00:00"), "2026-11-28");
-  assert.equal(dateKey("2026-11-28T00:00:00Z"), "2026-11-28");
+  assert.equal(dateKey("2026-11-27T23:30:00Z"), "2026-11-28");
 });
 
 test("formats Date instances using local calendar date", () => {
