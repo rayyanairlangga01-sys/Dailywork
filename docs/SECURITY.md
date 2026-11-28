@@ -3,6 +3,7 @@
 ## Controls implemented
 - Password hashing uses PBKDF2-SHA256 with a unique random salt.
 - Session JWT is stored in an HttpOnly cookie with SameSite=Lax; secure-cookie flag is configurable and required by production startup.
+- Session tokens carry a per-user token version. Logout increments this version and invalidates the current token server-side.
 - User-owned task, schedule, note and plan resources are checked by user ID.
 - Admin and owner diagnostics require server-side authorization.
 - Pydantic input validation for task, schedule, note, profile and study-plan fields.
@@ -11,13 +12,13 @@
 - Production startup rejects the placeholder/short secret, insecure cookie configuration and missing admin email.
 - API docs disabled in production; health and DB readiness routes are separate.
 - Docker runs as a non-root user, excludes secrets and local data from build context, and uses a persistent data volume.
+- Alembic migration system and SQLite backup/restore helper.
 
 ## Remaining risks / recommended before public launch
 - Rate limiting is process-local; configure a shared Redis limiter if multi-worker or multi-instance.
 - CSRF protection is origin validation plus SameSite cookie, not a synchronizer-token design; perform a security review.
-- No email verification, password reset, session revocation, or account deletion workflow yet.
-- JWT sessions expire after 12 hours; logout clears browser cookie but cannot revoke a copied token.
-- No formal database migration system. Use Alembic before production schema evolution.
+- No email verification, password reset, or account deletion workflow yet.
+- Session revocation currently supports logout. Token versioning can be used for forced sign-out after credential changes.
 - Uploaded document extraction is not malware scanning and should not be used for sensitive documents in an untrusted environment.
 - Add privacy policy, retention policy, logging/monitoring, backup encryption, and restore testing.
 - Never expose a code runner; user-supplied code must be sandboxed with strict resource/network isolation if implemented.
