@@ -158,6 +158,8 @@ class StudyPlanIn(BaseModel):
             raise ValueError("Add at least one subject")
         if len(clean) > 12:
             raise ValueError("Maximum 12 subjects")
+        if any(len(item) > 120 for item in clean):
+            raise ValueError("Each subject must be 120 characters or fewer")
         return clean
 
 
