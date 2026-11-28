@@ -106,7 +106,7 @@ Backups contain personal student data. Store them on encrypted storage, restrict
 - [ ] Admin audit log verified for role/status changes; confirm admin-only access.
 - [ ] CI green on supported Python versions and JS syntax.
 - [ ] Provider credentials and billing/rate limits checked if AI enabled.
-- [- `/privacy` page updated with operator identity, contact, actual AI/email providers, data retention, and legal review.
+- [ ] `/privacy` page updated with operator identity, contact, actual AI/email providers, data retention, and legal review.
 - [ ] Account deletion tested; backup-retention behavior documented.
 - [ ] Upload policies and privacy notice reviewed.
 - [ ] Security review completed.
