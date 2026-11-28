@@ -59,7 +59,7 @@ class Companion(App):
                 profile, tasks = client.login(email, password)
                 Clock.schedule_once(lambda dt: self._login_done(client, profile, tasks), 0)
             except Exception as exc:
-                Clock.schedule_once(lambda dt: self._login_failed(client, str(exc)), 0)
+                Clock.schedule_once(lambda dt, message=str(exc): self._login_failed(client, message), 0)
         Thread(target=work, daemon=True).start()
 
     def _login_done(self, client, profile, tasks):
@@ -114,7 +114,7 @@ class Companion(App):
                 tasks = self.client.get_tasks()
                 Clock.schedule_once(lambda dt: self._refresh_done(tasks), 0)
             except Exception as exc:
-                Clock.schedule_once(lambda dt: self._refresh_failed(str(exc)), 0)
+                Clock.schedule_once(lambda dt, message=str(exc): self._refresh_failed(message), 0
         Thread(target=work, daemon=True).start()
 
     def _refresh_done(self, tasks):
