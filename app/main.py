@@ -23,6 +23,8 @@ def validate_production_settings():
             raise RuntimeError("Password reset email requires SMTP_HOST and SMTP_FROM.")
         if not settings.public_app_url.startswith("https://"):
             raise RuntimeError("Production password reset links require HTTPS PUBLIC_APP_URL.")
+        if not settings.smtp_starttls:
+            raise RuntimeError("Production SMTP must use STARTTLS.")
 
 validate_production_settings()
 app = FastAPI(title="Daily work", version="1.1.0", description="Student productivity application",
