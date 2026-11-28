@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register")
 def register(payload: RegisterIn, db: Session = Depends(get_db)):
-    email = payload.email
+    email = payload.email.strip().lower()
     if db.query(User).filter_by(email=email).first():
         raise HTTPException(409, "Email already registered")
     user = User(
@@ -35,6 +35,8 @@ def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(email=payload.email.strip().lower()).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(401, "Email or password incorrect")
+    if not user.is_active:
+        raise HTTPException(403, "Account suspended. Contact an administrator.")
     response.set_cookie(
         "dw_session",
         create_token(user.id, user.token_version),
@@ -90,7 +92,8 @@ def change_password(payload: PasswordChangeIn, response: Response, user: User = 
 
 @router.post("/password/reset-request")
 def request_password_reset(payload: PasswordResetRequestIn, db: Session = Depends(get_db)):
-    user = db.query(User).filter_by(email=payload.email).first()
+    email = payload.email.strip().lower()
+    user = db.query(User).filter_by(email=email).first()
     if user and settings.smtp_host and settings.smtp_from:
         now = datetime.utcnow()
         cooldown = db.query(PasswordResetToken).filter(
