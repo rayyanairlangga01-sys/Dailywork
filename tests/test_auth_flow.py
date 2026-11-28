@@ -360,3 +360,16 @@ def test_session_cookie_uses_http_only_lax_and_configured_secure_flag(monkeypatc
     assert "httponly" in cookie
     assert "secure" in cookie
     assert "samesite=lax" in cookie
+
+def test_production_api_requires_origin_header(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "trusted_origins", "")
+    missing = client.post("/api/auth/logout")
+    assert missing.status_code == 403
+    assert missing.json() == {"detail": "Origin header required"}
+
+    same_origin = client.post("/api/auth/logout", headers={"Origin": "http://testserver"})
+    assert same_origin.status_code != 403
+
