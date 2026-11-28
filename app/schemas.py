@@ -137,6 +137,18 @@ class StudyPlanIn(BaseModel):
             raise ValueError("Plan name cannot be blank")
         return value
 
+    @field_validator("target_date")
+    @classmethod
+    def valid_target_date(cls, value: date | None) -> date | None:
+        if value is None:
+            return None
+        from datetime import date as today_date
+        if value < today_date.today():
+            raise ValueError("Target date must be today or in the future")
+        if (value - today_date.today()).days > 180:
+            raise ValueError("Study plans are limited to 180 days")
+        return value
+
     @field_validator("subjects")
     @classmethod
     def clean_subjects(cls, values: list[str]) -> list[str]:
@@ -146,3 +158,4 @@ class StudyPlanIn(BaseModel):
         if len(clean) > 12:
             raise ValueError("Maximum 12 subjects")
         return clean
+
