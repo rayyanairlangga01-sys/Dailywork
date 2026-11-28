@@ -373,3 +373,16 @@ def test_production_api_requires_origin_header(monkeypatch):
     same_origin = client.post("/api/auth/logout", headers={"Origin": "http://testserver"})
     assert same_origin.status_code != 403
 
+def test_study_plan_rejects_overlong_subject():
+    email = f"long-subject-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={
+        "name": "Study Plan Tester", "email": email, "password": "password123"
+    }).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    cookie = login.cookies.get("dw_session")
+    assert cookie
+    response = client.post("/api/study/plans", cookies={"dw_session": cookie}, json={
+        "name": "Bounded Plan", "subjects": ["x" * 121], "daily_minutes": 30
+    })
+    assert response.status_code == 422
+
