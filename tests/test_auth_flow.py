@@ -143,3 +143,17 @@ def test_admin_endpoints_require_admin_and_return_system_summary(monkeypatch):
     normal_cookie = normal_login.cookies.get("dw_session")
     assert client.get("/api/admin/stats", cookies={"dw_session": normal_cookie}).status_code == 403
     assert client.get("/api/admin/users", cookies={"dw_session": normal_cookie}).status_code == 403
+
+
+def test_suspended_account_cannot_login():
+    from app.models import User
+    email = f"suspended-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Suspended", "email": email, "password": "password123"}).status_code == 200
+    user = client.get("/api/auth/me")
+    with __import__("app.db", fromlist=["SessionLocal"]).SessionLocal() as db:
+        target = db.query(User).filter_by(email=email).first()
+        target.is_active = False
+        db.commit()
+    response = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    assert response.status_code == 403
+    assert "dw_session" not in response.cookies
