@@ -234,3 +234,21 @@ def test_admin_system_monitor_reports_degraded_database():
         db.execute = original_execute
         app.dependency_overrides.clear()
         db.close(); engine.dispose()
+
+
+
+def test_developer_access_normalizes_configured_owner_email(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app.config import settings
+    from app.deps import developer_user
+
+    monkeypatch.setattr(settings, "owner_email", "  OWNER@EXAMPLE.TEST  ")
+    owner = User(name="Owner", email="owner@example.test", password_hash="hash")
+
+    assert developer_user(owner) is owner
+
+    non_owner = User(name="Other", email="other@example.test", password_hash="hash")
+    with pytest.raises(HTTPException) as exc:
+        developer_user(non_owner)
+    assert exc.value.status_code == 403
