@@ -103,3 +103,46 @@ class ScheduleIn(BaseModel):
         if self.end_time <= self.start_time:
             raise ValueError("End time must be later than start time")
         return self
+
+
+class NoteIn(BaseModel):
+    course: str = Field(default="", max_length=200)
+    title: str = Field(min_length=1, max_length=240)
+    content: str = Field(default="", max_length=50000)
+
+    @field_validator("title")
+    @classmethod
+    def clean_note_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Note title cannot be blank")
+        return value
+
+    @field_validator("course")
+    @classmethod
+    def clean_note_course(cls, value: str) -> str:
+        return value.strip()
+
+class StudyPlanIn(BaseModel):
+    name: str = Field(min_length=1, max_length=240)
+    target_date: date | None = None
+    subjects: list[str] = Field(min_length=1, max_length=12)
+    daily_minutes: int = Field(default=60, ge=15, le=600)
+
+    @field_validator("name")
+    @classmethod
+    def clean_plan_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Plan name cannot be blank")
+        return value
+
+    @field_validator("subjects")
+    @classmethod
+    def clean_subjects(cls, values: list[str]) -> list[str]:
+        clean = [item.strip() for item in values if item.strip()]
+        if not clean:
+            raise ValueError("Add at least one subject")
+        if len(clean) > 12:
+            raise ValueError("Maximum 12 subjects")
+        return clean
