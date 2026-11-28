@@ -1,16 +1,12 @@
-# Render Blueprint for production-like deployment. Review plan costs before approving.
+# Zero-cost demo deployment. SQLite and uploads use ephemeral storage.
 services:
   - type: web
-    name: dailywork
+    name: dailywork-demo
     runtime: docker
     region: singapore
-    plan: starter
-    autoDeploy: false
+    plan: free
+    autoDeploy: true
     healthCheckPath: /ready
-    disk:
-      name: dailywork-files
-      mountPath: /app/data
-      sizeGB: 1
     envVars:
       - key: APP_NAME
         value: Daily work
@@ -21,13 +17,11 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: dailywork-db
-          property: connectionString
+        value: sqlite:////app/data/dailywork.db
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_NAME
-        value: Cipungganteng
+        value: Administrator
       - key: OWNER_EMAIL
         value: ""
       - key: SESSION_COOKIE_SECURE
@@ -41,14 +35,4 @@ services:
       - key: ENABLE_CODE_RUNNER
         value: "false"
       - key: PUBLIC_APP_URL
-        fromService:
-          name: dailywork
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-
-databases:
-  - name: dailywork-db
-    region: singapore
-    plan: basic-256mb
-    postgresMajorVersion: "16"
-    diskSizeGB: 1
+        value: ""
