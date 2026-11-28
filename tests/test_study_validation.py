@@ -35,6 +35,6 @@ def test_study_plan_includes_target_date(monkeypatch):
     import app.routers.study as study_router
     monkeypatch.setattr(study_router, "local_today", lambda: date(2026, 11, 28))
     target = date(2026, 11, 30)
-    sessions = build_plan("Plan", target, ["Math"], 30, [])
+    sessions = study_router.build_plan("Plan", target, ["Math"], 30, [])
     assert len(sessions) == 3
     assert sessions[-1]["date"] == target.isoformat()
