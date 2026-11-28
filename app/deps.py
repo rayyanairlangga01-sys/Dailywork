@@ -15,6 +15,6 @@ def admin_user(user: User = Depends(current_user)):
     if not user.is_admin: raise HTTPException(403, "Admin only")
     return user
 def developer_user(user: User = Depends(current_user)):
-    if not settings.owner_email or user.email.lower() != settings.owner_email.lower():
+    if not settings.owner_email.strip() or user.email.strip().lower() != settings.owner_email.strip().lower():
         raise HTTPException(403, "Developer mode is restricted to configured owner")
     return user
