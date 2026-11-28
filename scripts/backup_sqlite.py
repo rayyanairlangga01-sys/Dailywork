@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import os
 import sqlite3
 import tempfile
@@ -56,6 +57,36 @@ def create_backup(source: Path, destination_dir: Path) -> Path:
             temp_path.unlink()
 
 
+def verify_backup(backup: Path) -> bool:
+    """Verify a backup's SHA-256 sidecar and SQLite database integrity."""
+    backup = backup.expanduser().resolve()
+    if not backup.is_file():
+        raise FileNotFoundError(f"SQLite backup not found: {backup}")
+    sidecar = backup.with_suffix(backup.suffix + ".sha256")
+    if not sidecar.is_file():
+        raise FileNotFoundError(f"Backup checksum file not found: {sidecar}")
+    try:
+        expected, filename = sidecar.read_text(encoding="utf-8").strip().split(maxsplit=1)
+    except ValueError as exc:
+        raise ValueError("Backup checksum file has an invalid format.") from exc
+    if filename != backup.name or len(expected) != 64:
+        raise ValueError("Backup checksum file does not match the backup filename.")
+    hasher = hashlib.sha256()
+    with backup.open("rb") as backup_file:
+        for chunk in iter(lambda: backup_file.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    if not hmac.compare_digest(expected.lower(), hasher.hexdigest()):
+        raise ValueError("Backup SHA-256 checksum verification failed.")
+    try:
+        with sqlite3.connect(f"file:{backup}?mode=ro", uri=True) as conn:
+            result = conn.execute("PRAGMA integrity_check").fetchone()
+    except sqlite3.DatabaseError as exc:
+        raise ValueError(f"Backup is not a valid SQLite database: {exc}") from exc
+    if not result or result[0] != "ok":
+        raise ValueError(f"Backup integrity check failed: {result}")
+    return True
+
+
 def prune_backups(directory: Path, retention_days: int) -> int:
     if retention_days < 1:
         raise ValueError("Retention must be at least one day.")
@@ -74,15 +105,20 @@ def main() -> int:
     parser.add_argument("--database-url", default=os.environ.get("DATABASE_URL", "sqlite:///./data/dailywork.db"))
     parser.add_argument("--destination", default=os.environ.get("DAILYWORK_BACKUP_DIR", "./backups"))
     parser.add_argument("--retention-days", type=int, default=int(os.environ.get("DAILYWORK_BACKUP_RETENTION_DAYS", "30")))
+    parser.add_argument("--verify-backup", type=Path, help="Verify an existing backup and its SHA-256 sidecar, then exit.")
     args = parser.parse_args()
     try:
+        if args.verify_backup:
+            verify_backup(args.verify_backup)
+            print(f"Backup verified: {args.verify_backup}")
+            return 0
         source = sqlite_path_from_url(args.database_url)
         destination = Path(args.destination).expanduser().resolve()
         backup = create_backup(source, destination)
         removed = prune_backups(destination, args.retention_days)
         print(f"Verified backup created: {backup}")
         print(f"Old backups removed: {removed}")
-    except (ValueError, OSError, RuntimeError) as exc:
+    except (ValueError, OSError, RuntimeError, sqlite3.DatabaseError) as exc:
         parser.error(str(exc))
     return 0
 
