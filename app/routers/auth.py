@@ -6,8 +6,12 @@ from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn, Passwo
 from app.security import hash_password, verify_password, create_token, decode_session, hash_reset_token
 from app.deps import current_user
 from app.config import settings
-from app.services.email import send_password_reset_email\nfrom datetime import datetime, timedelta\nimport secrets\nimport logging\n\nlogger = logging.getLogger(__name__)
+from app.services.email import send_password_reset_email
+from datetime import datetime, timedelta
+import secrets
+import logging
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register")
