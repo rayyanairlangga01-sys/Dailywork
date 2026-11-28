@@ -50,8 +50,6 @@ def test_admin_user_search_is_filtered_and_paginated():
 
 
 def test_admin_user_search_requires_admin():
-    app.dependency_overrides[admin_user] = lambda: (_ for _ in ()).throw(Exception("not expected"))
-    app.dependency_overrides.clear()
     client = TestClient(app)
     response = client.get("/api/admin/users/search")
     assert response.status_code == 401
