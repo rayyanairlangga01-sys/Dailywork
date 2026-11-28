@@ -54,13 +54,15 @@ def test_login_keeps_cookie_session_and_loads_profile_and_tasks():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    base_url = f"http://127.0.0.1:{server.server_port}"\n    client = DailyworkClient(base_url)
+    base_url = f"http://127.0.0.1:{server.server_port}"
+    client = DailyworkClient(base_url)
     try:
         profile, tasks = client.login("student@example.test", "secret")
         assert profile["name"] == "Student"
         assert tasks[0]["title"] == "Study"
         assert requests_seen[0][0:3] == ("POST", "/api/auth/login", {"email": "student@example.test", "password": "secret"})
-        assert requests_seen[0][4] == base_url\n        assert requests_seen[1][3] == "dw_session=test-session"
+        assert requests_seen[0][4] == base_url
+        assert requests_seen[1][3] == "dw_session=test-session"
         assert requests_seen[2][3] == "dw_session=test-session"
         client.logout()
         assert requests_seen[3][3] == "dw_session=test-session"
