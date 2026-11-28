@@ -13,7 +13,7 @@
 2. Copy `.env.example` to `.env`.
 3. Set `SECRET_KEY` using `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 4. For an internet-facing setup set `ENVIRONMENT=production`, `SESSION_COOKIE_SECURE=true`, a real `ADMIN_EMAIL`, and `TRUSTED_ORIGINS=https://your-domain.example`. Never use placeholder secrets.
-5. Start: `docker compose up --build -d`.
+5. Start: `docker compose up --build -d`. The container runs `alembic upgrade head` before starting the server.
 6. Verify: `docker compose ps` and `curl http://127.0.0.1:8000/ready`.
 7. Logs: `docker compose logs -f dailywork`.
 
@@ -33,7 +33,7 @@ The compose configuration binds to `127.0.0.1` by default and mounts the named v
 ## PostgreSQL
 PostgreSQL support is included. Create a database and use a provider connection URL, preferably with TLS. Example:
 `DATABASE_URL=postgresql+psycopg://user:password@host:5432/dailywork`.
-Do not put a live database URL in git. A schema migration system is not yet implemented: plan a migration path before production data upgrades.
+Do not put a live database URL in git. Schema changes are versioned with Alembic. Review migration files and test them against a backup before upgrading production. For databases created by an earlier Dailywork release before Alembic was introduced, back up first and verify the existing schema, then run `docker compose run --rm dailywork alembic stamp 0001_initial` to mark the baseline without recreating tables; do not run `upgrade` on an unstamped existing database, as it will attempt to create the baseline tables.
 
 ## Hosting platforms
 On a Docker-compatible host, use the Dockerfile and set the environment variables. If the platform manages HTTPS and routes to the container, set `SESSION_COOKIE_SECURE=true` and configure `TRUSTED_ORIGINS` with your exact HTTPS domain. Use a persistent disk for uploads/data or managed PostgreSQL. The app needs an outbound connection only for configured AI provider integrations.
