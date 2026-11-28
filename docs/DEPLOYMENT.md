@@ -28,7 +28,9 @@ The compose configuration binds to `127.0.0.1` by default and mounts the named v
 - `TRUSTED_ORIGINS`: allowed frontend origin(s) behind proxies.
 - `DATABASE_URL`: SQLite locally or PostgreSQL using `postgresql+psycopg://...`.
 - `UPLOAD_DIR`: persistent upload directory; temporary document extraction files are deleted after processing.
-- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: optional compatible AI endpoint.\n- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: SMTP settings for account password recovery.\n- `PUBLIC_APP_URL`: public base URL used to create password reset links; set it to the HTTPS site origin in production.
+- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: optional compatible AI endpoint. 
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: SMTP settings for account password recovery. 
+- `PUBLIC_APP_URL`: public base URL used to create password reset links; set it to the HTTPS site origin in production.
 
 ## PostgreSQL
 PostgreSQL support is included. Create a database and use a provider connection URL, preferably with TLS. Example:
