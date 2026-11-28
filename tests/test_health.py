@@ -72,7 +72,8 @@ def test_service_worker_is_served_with_root_scope_permission():
     response = client.get("/sw.js")
     assert response.status_code == 200
     assert response.headers["service-worker-allowed"] == "/"
-    assert "dailywork-shell-v2" in response.text
+    assert "dailywork-shell-v3" in response.text
+    assert "/static/date-utils.js" in response.text
 
 
 def test_pwa_manifest_declares_root_scope():
