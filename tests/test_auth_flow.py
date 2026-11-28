@@ -47,3 +47,14 @@ def test_schedule_csv_import_is_validated_and_atomic():
     schedules = client.get("/api/schedules").json()
     assert len(schedules) == 1
     assert schedules[0]["course"] == "Algebra"
+
+def test_logout_invalidates_current_session():
+    email = f"logout-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Logout Test", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    assert login.status_code == 200
+    token = login.cookies.get("dw_session")
+    assert token
+    response = client.post("/api/auth/logout", cookies={"dw_session": token})
+    assert response.status_code == 200
+    assert client.get("/api/auth/me", cookies={"dw_session": token}).status_code == 401
