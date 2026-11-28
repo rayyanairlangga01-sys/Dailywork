@@ -40,3 +40,25 @@ class Schedule(Base):
     end_time: Mapped[str] = mapped_column(String(5))
     room: Mapped[str] = mapped_column(String(100), default="")
     user = relationship("User", back_populates="schedules")
+
+
+class Note(Base):
+    __tablename__ = "notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    course: Mapped[str] = mapped_column(String(200), default="")
+    title: Mapped[str] = mapped_column(String(240))
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class StudyPlan(Base):
+    __tablename__ = "study_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(240))
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    subjects_json: Mapped[str] = mapped_column(Text, default="[]")
+    daily_minutes: Mapped[int] = mapped_column(Integer, default=60)
+    plan_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
