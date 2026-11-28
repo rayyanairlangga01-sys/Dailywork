@@ -64,9 +64,9 @@ async def security_and_limits(request: Request, call_next):
                                headers={"Retry-After": str(max(1, int(window - (now-hits[0]))))})
         hits.append(now)
     response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    if "reset_token" in request.query_params:\n        response.headers.setdefault("Cache-Control", "no-store")\n    response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
     if settings.environment.lower() == "production":
