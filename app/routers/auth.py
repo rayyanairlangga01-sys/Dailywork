@@ -23,7 +23,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
         name=payload.name,
         email=email,
         password_hash=hash_password(payload.password),
-        is_admin=bool(settings.admin_email and email == settings.admin_email.strip().lower()),
+        is_admin=False,
     )
     db.add(user)
     db.commit()
