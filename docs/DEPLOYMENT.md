@@ -12,11 +12,12 @@
 1. Install Docker Engine and Compose.
 2. Copy `.env.example` to `.env`.
 3. Set `SECRET_KEY` using `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-4. For an internet-facing setup set `ENVIRONMENT=production`, `SESSION_COOKIE_SECURE=true`, a real `ADMIN_EMAIL`, and `TRUSTED_ORIGINS=https://your-domain.example`. Never use placeholder secrets.
-5. Configure SMTP credentials and `PUBLIC_APP_URL=https://your-domain.example` to enable password reset emails.
-5. Start: `docker compose up --build -d`. The container runs `alembic upgrade head` before starting the server.
-6. Verify: `docker compose ps` and `curl http://127.0.0.1:8000/ready`.
-7. Logs: `docker compose logs -f dailywork`.
+4. Set `ADMIN_NAME=Cipungganteng` (or your chosen display name) and `ADMIN_EMAIL` to the admin account's email. After migrations, securely bootstrap the account with `docker compose exec dailywork python scripts/bootstrap_admin.py`; it prompts for a password without echoing it. The script only creates/promotes the account matching `ADMIN_EMAIL`, requires 12+ characters, and revokes existing sessions when resetting credentials. Never store the password in Git or `.env`.
+5. For an internet-facing setup set `ENVIRONMENT=production`, `SESSION_COOKIE_SECURE=true`, a real `ADMIN_EMAIL`, and `TRUSTED_ORIGINS=https://your-domain.example`. Never use placeholder secrets.
+6. Configure SMTP credentials and `PUBLIC_APP_URL=https://your-domain.example` to enable password reset emails.
+7. Start: `docker compose up --build -d`. The container runs `alembic upgrade head` before starting the server.
+8. Verify: `docker compose ps` and `curl http://127.0.0.1:8000/ready`.
+9. Logs: `docker compose logs -f dailywork`.
 
 The compose configuration binds to `127.0.0.1` by default and mounts the named volume only at `/app/data`, not over application source. Configure TLS with a reverse proxy (Caddy, Nginx, or a managed edge) and keep the backend port private. If your public URL is different from the request's detected origin, list the exact origin in `TRUSTED_ORIGINS` (comma-separated; no paths).
 
@@ -24,7 +25,8 @@ The compose configuration binds to `127.0.0.1` by default and mounts the named v
 - `ENVIRONMENT`: development or production.
 - `SECRET_KEY`: random secret, at least 32 characters for production.
 - `SESSION_COOKIE_SECURE`: true in production HTTPS.
-- `ADMIN_EMAIL`: email granted admin access at registration.
+- `ADMIN_EMAIL`: configured administrator account email; bootstrap tool enforces this email.
+- `ADMIN_NAME`: administrator display name (defaults to Cipungganteng).
 - `OWNER_EMAIL`: developer diagnostics owner.
 - `TRUSTED_ORIGINS`: allowed frontend origin(s) behind proxies.
 - `DATABASE_URL`: SQLite locally or PostgreSQL using `postgresql+psycopg://...`.
