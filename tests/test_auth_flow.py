@@ -58,3 +58,18 @@ def test_logout_invalidates_current_session():
     response = client.post("/api/auth/logout", cookies={"dw_session": token})
     assert response.status_code == 200
     assert client.get("/api/auth/me", cookies={"dw_session": token}).status_code == 401
+
+def test_password_change_invalidates_old_session_and_allows_new_login():
+    email = f"password-{uuid4().hex[:10]}@example.com"
+    assert client.post("/api/auth/register", json={"name": "Password Tester", "email": email, "password": "password123"}).status_code == 200
+    login = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    old_token = login.cookies.get("dw_session")
+    assert old_token
+    changed = client.post("/api/auth/password/change", cookies={"dw_session": old_token},
+                          json={"current_password": "password123", "new_password": "newpassword456"})
+    assert changed.status_code == 200, changed.text
+    assert client.get("/api/auth/me", cookies={"dw_session": old_token}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": email, "password": "password123"}).status_code == 401
+    fresh = client.post("/api/auth/login", json={"email": email, "password": "newpassword456"})
+    assert fresh.status_code == 200
+    assert client.get("/api/auth/me", cookies=fresh.cookies).status_code == 200
