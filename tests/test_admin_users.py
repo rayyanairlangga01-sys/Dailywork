@@ -56,6 +56,8 @@ def test_admin_user_search_requires_admin():
     client = TestClient(app)
     response = client.get("/api/admin/users/search")
     assert response.status_code == 401
+    assert client.get("/api/admin/audit-log").status_code == 401
+    assert client.get("/api/admin/system").status_code == 401
 
 
 def test_admin_can_promote_and_demote_user_and_revoke_sessions():
