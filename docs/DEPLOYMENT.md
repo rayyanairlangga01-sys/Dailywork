@@ -80,7 +80,9 @@ Backups contain personal student data. Store them on encrypted storage, restrict
 - [ ] Admin email and trusted origins set.
 - [ ] SMTP configured and password reset flow verified, if account recovery is enabled.
 - [ ] Database is persistent and backups/restores tested.
-- [ ] Health/readiness checked.
+- [ ] Health/readiness checked (`/health`, `/ready`).
+- [ ] Admin System Monitoring panel checked (database status, active/suspended user counts).
+- [ ] Admin audit log verified for role/status changes; confirm admin-only access.
 - [ ] CI green on supported Python versions and JS syntax.
 - [ ] Provider credentials and billing/rate limits checked if AI enabled.
 - [ ] `/privacy` page updated with operator identity, contact, actual AI/email providers, data retention, and legal review.
