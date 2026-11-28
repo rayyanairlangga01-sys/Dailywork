@@ -78,3 +78,35 @@ def test_study_plan_rejects_empty_subjects_and_out_of_range_daily_minutes():
         ):
             response = client.post("/api/study/plans", cookies=cookies, json=payload)
             assert response.status_code == 422
+
+
+def test_notes_and_study_plans_are_isolated_between_accounts():
+    with TestClient(app) as client:
+        owner = create_account(client)
+        other = create_account(client)
+
+        note_response = client.post("/api/study/notes", cookies=owner, json={
+            "course": "Physics", "title": "Private notes", "content": "Owner-only material"
+        })
+        assert note_response.status_code == 200
+        note_id = note_response.json()["id"]
+
+        plan_response = client.post("/api/study/plans", cookies=owner, json={
+            "name": "Private plan", "subjects": ["Physics"], "daily_minutes": 45
+        })
+        assert plan_response.status_code == 200
+        plan_id = plan_response.json()["id"]
+
+        assert all(item["id"] != note_id for item in client.get("/api/study/notes", cookies=other).json())
+        assert all(item["id"] != plan_id for item in client.get("/api/study/plans", cookies=other).json())
+
+        assert client.put(f"/api/study/notes/{note_id}", cookies=other, json={
+            "course": "Hacked", "title": "Hacked", "content": "Hacked"
+        }).status_code == 404
+        assert client.delete(f"/api/study/notes/{note_id}", cookies=other).status_code == 404
+        assert client.delete(f"/api/study/plans/{plan_id}", cookies=other).status_code == 404
+
+        owner_notes = client.get("/api/study/notes", cookies=owner).json()
+        owner_plans = client.get("/api/study/plans", cookies=owner).json()
+        assert any(item["id"] == note_id and item["title"] == "Private notes" for item in owner_notes)
+        assert any(item["id"] == plan_id and item["name"] == "Private plan" for item in owner_plans)
