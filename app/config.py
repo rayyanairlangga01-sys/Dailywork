@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     secret_key: str = "unsafe-dev-key-change-me"
     database_url: str = "sqlite:///./dailywork.db"
     admin_email: str = ""
+    admin_name: str = "Cipungganteng"
     owner_email: str = ""
     session_cookie_secure: bool = False
     trusted_origins: str = ""
