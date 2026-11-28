@@ -1,16 +1,80 @@
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from app.db import Base,engine
-from app.routers import auth,tasks,schedules,assistant,documents,admin,study
+from time import monotonic
+from collections import defaultdict, deque
+from app.db import Base, engine
+from app.config import settings
+from app.routers import auth, tasks, schedules, assistant, documents, admin, study
 
+def validate_production_settings():
+    if settings.environment.lower() != "production":
+        return
+    if settings.secret_key == "unsafe-dev-key-change-me" or len(settings.secret_key) < 32:
+        raise RuntimeError("Production requires a SECRET_KEY of at least 32 characters.")
+    if not settings.session_cookie_secure:
+        raise RuntimeError("Production requires SESSION_COOKIE_SECURE=true.")
+    if not settings.admin_email:
+        raise RuntimeError("Production requires ADMIN_EMAIL to be configured.")
+
+validate_production_settings()
 Base.metadata.create_all(bind=engine)
-app=FastAPI(title="Daily work",version="1.0.0",description="Student productivity application")
-for r in (auth.router,tasks.router,schedules.router,assistant.router,documents.router,admin.router,study.router): app.include_router(r)
-static=Path(__file__).resolve().parent.parent/"web"
-app.mount("/static",StaticFiles(directory=static),name="static")
-@app.get("/",include_in_schema=False)
-def home():return FileResponse(static/"index.html")
+app = FastAPI(title="Daily work", version="1.1.0", description="Student productivity application",
+               docs_url=None if settings.environment.lower() == "production" else "/docs",
+               redoc_url=None if settings.environment.lower() == "production" else "/redoc")
+for r in (auth.router, tasks.router, schedules.router, assistant.router, documents.router, admin.router, study.router):
+    app.include_router(r)
+
+# Lightweight per-process abuse controls. For multiple workers, use a shared Redis limiter.
+_rate_hits = defaultdict(deque)
+_RATE_LIMITS = {"/api/auth/login": (10, 60), "/api/auth/register": (5, 3600)}
+static = Path(__file__).resolve().parent.parent / "web"
+app.mount("/static", StaticFiles(directory=static), name="static")
+
+@app.middleware("http")
+async def security_and_limits(request: Request, call_next):
+    path = request.url.path
+    origin = request.headers.get("origin")
+    if origin and path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
+        if origin.rstrip("/") != expected.rstrip("/"):
+            return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
+    limit = _RATE_LIMITS.get(path)
+    if limit:
+        maximum, window = limit
+        key = (path, request.client.host if request.client else "unknown")
+        now = monotonic()
+        hits = _rate_hits[key]
+        while hits and now - hits[0] > window:
+            hits.popleft()
+        if len(hits) >= maximum:
+            return JSONResponse({"detail": "Too many requests. Please try again later."}, status_code=429,
+                               headers={"Retry-After": str(max(1, int(window - (now-hits[0]))))})
+        hits.append(now)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+    if settings.environment.lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(static / "index.html")
+
 @app.get("/health")
-def health():return {"status":"healthy"}
+def health():
+    return {"status": "healthy"}
+
+@app.get("/ready")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql("SELECT 1")
+        return {"status": "ready", "database": "ok"}
+    except Exception:
+        return JSONResponse({"status": "not_ready", "database": "unavailable"}, status_code=503)
