@@ -142,10 +142,11 @@ class StudyPlanIn(BaseModel):
     def valid_target_date(cls, value: date | None) -> date | None:
         if value is None:
             return None
-        from datetime import date as today_date
-        if value < today_date.today():
+        from app.timeutils import local_today
+        today = local_today()
+        if value < today:
             raise ValueError("Target date must be today or in the future")
-        if (value - today_date.today()).days > 180:
+        if (value - today).days > 180:
             raise ValueError("Study plans are limited to 180 days")
         return value
 
