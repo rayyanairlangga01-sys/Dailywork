@@ -1,8 +1,26 @@
 # Security notes
-- Passwords stored with PBKDF2-SHA256 salts.
-- Session token stored HttpOnly cookie.
-- Owner-only developer diagnostics checked server-side against OWNER_EMAIL.
-- Admin authorization checked server-side.
-- Uploaded files are stored with generated names and accepted extension allowlist.
-- Code runner intentionally omitted. Do not execute user-supplied code on server without container sandbox, resource limits, network isolation, and authorization.
-- Before public deployment add CSRF protections, email verification, rate limiting, secure headers, and upload malware scanning.
+
+## Controls implemented
+- Password hashing uses PBKDF2-SHA256 with a unique random salt.
+- Session JWT is stored in an HttpOnly cookie with SameSite=Lax; secure-cookie flag is configurable and required by production startup.
+- User-owned task, schedule, note and plan resources are checked by user ID.
+- Admin and owner diagnostics require server-side authorization.
+- Pydantic input validation for task, schedule, note, profile and study-plan fields.
+- File extensions allowlisted, document upload limited to 8 MB and extraction temporary files removed; CSV import limited to 2 MB / 500 rows and schema validated.
+- Login/register rate limits (per process), origin check for unsafe API requests, and security response headers.
+- Production startup rejects the placeholder/short secret, insecure cookie configuration and missing admin email.
+- API docs disabled in production; health and DB readiness routes are separate.
+- Docker runs as a non-root user, excludes secrets and local data from build context, and uses a persistent data volume.
+
+## Remaining risks / recommended before public launch
+- Rate limiting is process-local; configure a shared Redis limiter if multi-worker or multi-instance.
+- CSRF protection is origin validation plus SameSite cookie, not a synchronizer-token design; perform a security review.
+- No email verification, password reset, session revocation, or account deletion workflow yet.
+- JWT sessions expire after 12 hours; logout clears browser cookie but cannot revoke a copied token.
+- No formal database migration system. Use Alembic before production schema evolution.
+- Uploaded document extraction is not malware scanning and should not be used for sensitive documents in an untrusted environment.
+- Add privacy policy, retention policy, logging/monitoring, backup encryption, and restore testing.
+- Never expose a code runner; user-supplied code must be sandboxed with strict resource/network isolation if implemented.
+- Protect secrets and user data; never commit .env, tokens, backups, or databases.
+
+This document is not a security certification.
