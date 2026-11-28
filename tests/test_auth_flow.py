@@ -149,8 +149,8 @@ def test_suspended_account_cannot_login():
     from app.models import User
     email = f"suspended-{uuid4().hex[:10]}@example.com"
     assert client.post("/api/auth/register", json={"name": "Suspended", "email": email, "password": "password123"}).status_code == 200
-    user = client.get("/api/auth/me")
-    with __import__("app.db", fromlist=["SessionLocal"]).SessionLocal() as db:
+    from app.db import SessionLocal
+    with SessionLocal() as db:
         target = db.query(User).filter_by(email=email).first()
         target.is_active = False
         db.commit()
