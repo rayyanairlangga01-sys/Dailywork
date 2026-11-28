@@ -9,7 +9,7 @@ def current_user(request: Request, db: Session = Depends(get_db)):
     token = request.cookies.get("dw_session")
     session = decode_session(token) if token else None
     user = db.get(User, session[0]) if session else None
-    if not user or session[1] != user.token_version: raise HTTPException(401, "Please sign in")
+    if not user or session[1] != user.token_version or not user.is_active: raise HTTPException(401, "Please sign in")
     return user
 def admin_user(user: User = Depends(current_user)):
     if not user.is_admin: raise HTTPException(403, "Admin only")
