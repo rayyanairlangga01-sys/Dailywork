@@ -36,6 +36,21 @@ for r in (auth.router, tasks.router, schedules.router, assistant.router, documen
 # Lightweight per-process abuse controls. For multiple workers, use a shared Redis limiter.
 _rate_hits = defaultdict(deque)
 _RATE_LIMITS = {"/api/auth/login": (10, 60), "/api/auth/register": (5, 3600), "/api/auth/password/reset-request": (5, 3600), "/api/auth/password/reset": (10, 3600), "/api/assistant/ask": (12, 60)}
+_rate_cleanup_counter = 0
+
+def _prune_rate_hits(now):
+    """Drop expired limiter buckets to prevent unbounded per-process growth."""
+    for key, hits in list(_rate_hits.items()):
+        limit = _RATE_LIMITS.get(key[0])
+        if not limit:
+            _rate_hits.pop(key, None)
+            continue
+        _, window = limit
+        while hits and now - hits[0] > window:
+            hits.popleft()
+        if not hits:
+            _rate_hits.pop(key, None)
+
 static = Path(__file__).resolve().parent.parent / "web"
 app.mount("/static", StaticFiles(directory=static), name="static")
 
@@ -53,6 +68,11 @@ async def security_and_limits(request: Request, call_next):
                 return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
     limit = _RATE_LIMITS.get(path)
     if limit:
+        global _rate_cleanup_counter
+        _rate_cleanup_counter += 1
+        if _rate_cleanup_counter >= 256:
+            _prune_rate_hits(monotonic())
+            _rate_cleanup_counter = 0
         maximum, window = limit
         key = (path, request.client.host if request.client else "unknown")
         now = monotonic()
