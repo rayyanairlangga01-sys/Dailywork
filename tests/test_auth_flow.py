@@ -157,3 +157,43 @@ def test_suspended_account_cannot_login():
     response = client.post("/api/auth/login", json={"email": email.upper(), "password": "password123"})
     assert response.status_code == 403
     assert "dw_session" not in response.cookies
+
+
+def test_schedule_note_and_study_plan_ownership_is_enforced():
+    suffix = uuid4().hex[:10]
+    email_a = f"owner-{suffix}@example.com"
+    email_b = f"attacker-{suffix}@example.com"
+    for email in (email_a, email_b):
+        assert client.post("/api/auth/register", json={"name": "Owner Test", "email": email, "password": "password123"}).status_code == 200
+    login_a = client.post("/api/auth/login", json={"email": email_a, "password": "password123"})
+    cookie_a = login_a.cookies.get("dw_session")
+    login_b = client.post("/api/auth/login", json={"email": email_b, "password": "password123"})
+    cookie_b = login_b.cookies.get("dw_session")
+    assert cookie_a and cookie_b
+
+    schedule = client.post("/api/schedules", cookies={"dw_session": cookie_a}, json={
+        "course": "Owned Course", "weekday": 1, "start_time": "09:00", "end_time": "10:00"
+    })
+    note = client.post("/api/study/notes", cookies={"dw_session": cookie_a}, json={
+        "title": "Private Note", "content": "secret content"
+    })
+    plan = client.post("/api/study/plans", cookies={"dw_session": cookie_a}, json={
+        "name": "Private Plan", "subjects": ["Math"], "daily_minutes": 30
+    })
+    assert schedule.status_code == 200, schedule.text
+    assert note.status_code == 200, note.text
+    assert plan.status_code == 200, plan.text
+
+    schedule_id, note_id, plan_id = schedule.json()["id"], note.json()["id"], plan.json()["id"]
+    assert client.put(f"/api/schedules/{schedule_id}", cookies={"dw_session": cookie_b}, json={
+        "course": "Stolen", "weekday": 1, "start_time": "09:00", "end_time": "10:00"
+    }).status_code == 404
+    assert client.delete(f"/api/schedules/{schedule_id}", cookies={"dw_session": cookie_b}).status_code == 404
+    assert client.put(f"/api/study/notes/{note_id}", cookies={"dw_session": cookie_b}, json={
+        "title": "Stolen", "content": "changed"
+    }).status_code == 404
+    assert client.delete(f"/api/study/notes/{note_id}", cookies={"dw_session": cookie_b}).status_code == 404
+    assert client.delete(f"/api/study/plans/{plan_id}", cookies={"dw_session": cookie_b}).status_code == 404
+    assert any(item["id"] == schedule_id for item in client.get("/api/schedules", cookies={"dw_session": cookie_a}).json())
+    assert any(item["id"] == note_id for item in client.get("/api/study/notes", cookies={"dw_session": cookie_a}).json())
+    assert any(item["id"] == plan_id for item in client.get("/api/study/plans", cookies={"dw_session": cookie_a}).json())
