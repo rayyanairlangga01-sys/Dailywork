@@ -171,10 +171,7 @@ class PasswordResetRequestIn(BaseModel):
     @classmethod
     def normalize_reset_email(cls, value: str) -> str:
         value = value.strip().lower()
-        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", value):
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
             raise ValueError("Enter a valid email address")
         return value
 
-class PasswordResetIn(BaseModel):
-    token: str = Field(min_length=20, max_length=200)
-    new_password: str = Field(min_length=8, max_length=128)
