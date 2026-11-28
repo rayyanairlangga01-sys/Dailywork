@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
 from app.db import get_db
-from app.models import User
-from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn
-from app.security import hash_password, verify_password, create_token, decode_session
+from app.models import User, PasswordResetToken
+from app.schemas import RegisterIn, LoginIn, ProfileIn, PasswordChangeIn, PasswordResetRequestIn, PasswordResetIn
+from app.security import hash_password, verify_password, create_token, decode_session, hash_reset_token
 from app.deps import current_user
-from app.config import settings
+from app.config import settings\nfrom app.services.email import send_password_reset_email\nfrom datetime import datetime, timedelta\nimport secrets\nimport logging\n\nlogger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -82,3 +82,43 @@ def change_password(payload: PasswordChangeIn, response: Response, user: User = 
     db.commit()
     response.delete_cookie("dw_session", path="/", secure=settings.session_cookie_secure, httponly=True, samesite="lax")
     return {"ok": True, "message": "Password changed. Please sign in again."}
+
+@router.post("/password/reset-request")
+def request_password_reset(payload: PasswordResetRequestIn, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(email=payload.email).first()
+    if user and settings.smtp_host and settings.smtp_from:
+        raw_token = secrets.token_urlsafe(32)
+        now = datetime.utcnow()
+        db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).delete()
+        reset_record = PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_reset_token(raw_token),
+            expires_at=now + timedelta(minutes=30),
+        )
+        db.add(reset_record)
+        db.commit()
+        try:
+            delivered = send_password_reset_email(user.email, raw_token)
+            if not delivered:
+                db.delete(reset_record)
+                db.commit()
+        except Exception:
+            logger.exception("Password reset email delivery failed")
+            db.delete(reset_record)
+            db.commit()
+    return {"ok": True, "message": "If the account exists, a reset link will be sent."}
+
+@router.post("/password/reset")
+def reset_password(payload: PasswordResetIn, db: Session = Depends(get_db)):
+    now = datetime.utcnow()
+    record = db.query(PasswordResetToken).filter_by(token_hash=hash_reset_token(payload.token)).first()
+    if not record or record.used_at or record.expires_at <= now:
+        raise HTTPException(400, "Reset link is invalid or expired")
+    user = db.get(User, record.user_id)
+    if not user:
+        raise HTTPException(400, "Reset link is invalid or expired")
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).update({"used_at": now})
+    db.commit()
+    return {"ok": True, "message": "Password reset. Please sign in."}
