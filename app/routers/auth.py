@@ -91,6 +91,8 @@ def change_password(payload: PasswordChangeIn, response: Response, user: User = 
         raise HTTPException(400, "Current password is incorrect")
     user.password_hash = hash_password(payload.new_password)
     user.token_version += 1
+    # A password change must invalidate any outstanding reset links.
+    db.query(PasswordResetToken).filter_by(user_id=user.id, used_at=None).delete(synchronize_session=False)
     db.commit()
     response.delete_cookie("dw_session", path="/", secure=settings.session_cookie_secure, httponly=True, samesite="lax")
     return {"ok": True, "message": "Password changed. Please sign in again."}
