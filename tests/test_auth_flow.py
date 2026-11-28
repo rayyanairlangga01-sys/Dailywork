@@ -197,3 +197,14 @@ def test_schedule_note_and_study_plan_ownership_is_enforced():
     assert any(item["id"] == schedule_id for item in client.get("/api/schedules", cookies={"dw_session": cookie_a}).json())
     assert any(item["id"] == note_id for item in client.get("/api/study/notes", cookies={"dw_session": cookie_a}).json())
     assert any(item["id"] == plan_id for item in client.get("/api/study/plans", cookies={"dw_session": cookie_a}).json())
+
+
+def test_registration_normalizes_email_and_prevents_case_variant_duplicate():
+    email = f"Case-{uuid4().hex[:10]}@Example.com"
+    first = client.post("/api/auth/register", json={"name": "Case User", "email": email, "password": "password123"})
+    assert first.status_code == 200, first.text
+    second = client.post("/api/auth/register", json={"name": "Duplicate User", "email": email.upper(), "password": "password123"})
+    assert second.status_code == 409
+    login = client.post("/api/auth/login", json={"email": email.upper(), "password": "password123"})
+    assert login.status_code == 200
+    assert login.json()["user"]["email"] == email.lower()
