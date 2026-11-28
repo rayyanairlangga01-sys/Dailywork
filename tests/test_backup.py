@@ -34,3 +34,18 @@ def test_prune_removes_old_backup_and_sidecar(tmp_path):
     assert prune_backups(tmp_path, 30) == 1
     assert not old.exists()
     assert not sidecar.exists()
+
+def test_backup_checksum_matches_and_same_second_backups_do_not_overwrite(tmp_path):
+    import hashlib
+    source = tmp_path / "database.sqlite"
+    with sqlite3.connect(source) as conn:
+        conn.execute("CREATE TABLE data (value INTEGER)")
+        conn.execute("INSERT INTO data VALUES (42)")
+    backup_one = create_backup(source, tmp_path / "backups")
+    backup_two = create_backup(source, tmp_path / "backups")
+    assert backup_one != backup_two
+    sidecar = backup_one.with_suffix(backup_one.suffix + ".sha256")
+    expected = hashlib.sha256(backup_one.read_bytes()).hexdigest()
+    assert sidecar.read_text(encoding="utf-8").startswith(expected)
+    with sqlite3.connect(backup_two) as conn:
+        assert conn.execute("SELECT value FROM data").fetchone() == (42,)
