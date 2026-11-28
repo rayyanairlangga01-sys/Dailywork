@@ -19,7 +19,7 @@ def _join_limited(parts) -> str:
         if total > MAX_EXTRACTED_CHARACTERS:
             raise ValueError("Extracted document text exceeds the 500,000 character limit")
         chunks.append(part)
-    return "\\n".join(chunks)
+    return "\n".join(chunks)
 
 
 def _limit_text(value: str) -> str:
